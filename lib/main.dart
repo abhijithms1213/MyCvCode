@@ -1,121 +1,508 @@
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:printing/printing.dart';
+import 'compiler.dart';
 
-void main() {
-  runApp(const MyApp());
+const ink = Color(0xff162338);
+const mint = Color(0xff78e3c2);
+const paper = Color(0xffe7ecf1);
+
+void main() => runApp(const ResumeApp());
+
+class ResumeApp extends StatelessWidget {
+  const ResumeApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'My CvCode',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(colorSchemeSeed: const Color(0xff126854)),
+    home: const Studio(),
+  );
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
-  // This widget is the root of your application.
+class SourceController extends TextEditingController {
+  static final tokens = RegExp(r'\\[a-zA-Z]+|\\.|%[^\n]*|[{}]');
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
-    );
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    if (withComposing && value.isComposingRangeValid) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: true,
+      );
+    }
+    final spans = <TextSpan>[];
+    var start = 0;
+    for (final match in tokens.allMatches(text)) {
+      spans.add(TextSpan(text: text.substring(start, match.start)));
+      final token = match[0]!;
+      spans.add(
+        TextSpan(
+          text: token,
+          style: TextStyle(
+            color: token.startsWith('%')
+                ? const Color(0xff93a5be)
+                : token.length == 1
+                ? const Color(0xffffce86)
+                : mint,
+          ),
+        ),
+      );
+      start = match.end;
+    }
+    spans.add(TextSpan(text: text.substring(start)));
+    return TextSpan(style: style, children: spans);
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
+class Studio extends StatefulWidget {
+  const Studio({super.key});
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<Studio> createState() => _StudioState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _StudioState extends State<Studio> {
+  final source = SourceController();
+  final focus = FocusNode();
+  final history = UndoHistoryController();
+  String sample = '', compiled = '';
+  Uint8List? pdf;
+  bool busy = false, preview = false;
+  bool get dirty => source.text != compiled;
 
-  void _incrementCounter() {
+  @override
+  void initState() {
+    super.initState();
+    loadExample();
+  }
+
+  Future<void> loadExample() async {
+    sample = await rootBundle.loadString('assets/resume.tex');
+    final data = await rootBundle.load('assets/resume.pdf');
+    if (!mounted) return;
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      compiled = sample;
+      source.value = TextEditingValue(
+        text: sample,
+        selection: const TextSelection.collapsed(offset: 0),
+      );
+      pdf = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     });
   }
 
   @override
-  Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+  void dispose() {
+    history.dispose();
+    source.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  Future<bool> confirm(String title, String body, String action) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(action),
             ),
           ],
         ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+      ) ??
+      false;
+
+  void message(String text) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> pasteDocument() async {
+    focus.unfocus();
+    String? text;
+    try {
+      text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    } on PlatformException {
+      if (mounted)
+        message('Clipboard unavailable. Long-press in the editor to paste.');
+      return;
+    }
+    if (!mounted || busy) return;
+    if (text == null || text.trim().isEmpty) {
+      message('Copy your LaTeX code first.');
+      return;
+    }
+    if (source.text.isNotEmpty &&
+        source.text != sample &&
+        !await confirm(
+          'Replace current code?',
+          'Pasting replaces the entire document.',
+          'Replace',
+        ))
+      return;
+    if (!mounted) return;
+    final document = text;
+    setState(() {
+      source.value = TextEditingValue(
+        text: document,
+        selection: const TextSelection.collapsed(offset: 0),
+      );
+      preview = false;
+    });
+  }
+
+  Future<void> generate() async {
+    focus.unfocus();
+    final input = source.text;
+    if (input.trim().isEmpty) {
+      message('Paste a complete LaTeX document first.');
+      return;
+    }
+    if (!dirty) {
+      setState(() => preview = true);
+      return;
+    }
+    if (!await confirm(
+          'Compile online?',
+          'Your entire LaTeX document, including any personal details, will be sent to latex.ytotech.com for PDF generation. Only send content you are comfortable sharing with this service.',
+          'Send & compile',
+        ) ||
+        !mounted) {
+      return;
+    }
+    setState(() => busy = true);
+    try {
+      final bytes = await compileLatex(input);
+      if (mounted) {
+        setState(() {
+          pdf = bytes;
+          compiled = input;
+          preview = true;
+        });
+      }
+    } on FormatException catch (e) {
+      if (mounted) {
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Compilation failed'),
+            content: SingleChildScrollView(
+              child: SelectableText(
+                e.message,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Back to editor'),
+              ),
+            ],
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        message(
+          'Could not reach the compiler. Check your connection and retry.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> save() async {
+    try {
+      if (!kIsWeb &&
+          [
+            TargetPlatform.android,
+            TargetPlatform.iOS,
+          ].contains(defaultTargetPlatform)) {
+        await Printing.sharePdf(bytes: pdf!, filename: 'resume.pdf');
+      } else {
+        final path = await FileSaver.instance.saveFile(
+          name: 'resume',
+          bytes: pdf!,
+          fileExtension: 'pdf',
+          mimeType: MimeType.pdf,
+        );
+        if (mounted) message(kIsWeb ? 'Download started' : 'Saved to $path');
+      }
+    } catch (_) {
+      if (mounted) message('Could not save PDF. Check file permissions.');
+    }
+  }
+
+  Widget editor() => ColoredBox(
+    color: ink,
+    child: Column(
+      children: [
+        Container(
+          height: 52,
+          color: const Color(0xff203049),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.code, color: mint, size: 20),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'resume.tex',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: busy ? null : pasteDocument,
+                icon: const Icon(Icons.content_paste, size: 18),
+                label: const Text('Paste'),
+                style: TextButton.styleFrom(foregroundColor: mint),
+              ),
+              ValueListenableBuilder<UndoHistoryValue>(
+                valueListenable: history,
+                builder: (context, state, child) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Undo',
+                      color: Colors.white,
+                      disabledColor: Colors.white38,
+                      onPressed: !busy && state.canUndo ? history.undo : null,
+                      icon: const Icon(Icons.undo),
+                    ),
+                    IconButton(
+                      tooltip: 'Redo',
+                      color: Colors.white,
+                      disabledColor: Colors.white38,
+                      onPressed: !busy && state.canRedo ? history.redo : null,
+                      icon: const Icon(Icons.redo),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: Theme(
+            data: ThemeData.dark(),
+            child: TextField(
+              controller: source,
+              undoController: history,
+              focusNode: focus,
+              readOnly: busy,
+              expands: true,
+              maxLines: null,
+              minLines: null,
+              onChanged: (_) => setState(() {}),
+              autocorrect: false,
+              enableSuggestions: false,
+              smartQuotesType: SmartQuotesType.disabled,
+              smartDashesType: SmartDashesType.disabled,
+              textAlignVertical: TextAlignVertical.top,
+              cursorColor: mint,
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 14,
+                height: 1.6,
+                color: Color(0xffedf1fa),
+              ),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.all(18),
+                hintText: 'Paste your LaTeX document here',
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          child: Row(
+            children: [
+              const Text('pdfLaTeX', style: TextStyle(color: mint)),
+              const Spacer(),
+              Text(
+                '${source.text.split('\n').length} lines',
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget output() => ColoredBox(
+    color: paper,
+    child: Column(
+      children: [
+        Container(
+          height: 52,
+          color: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              const Icon(Icons.picture_as_pdf_outlined, size: 19),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  dirty ? 'Previous PDF' : 'resume.pdf',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+              Text(
+                busy
+                    ? 'Compiling…'
+                    : dirty
+                    ? 'Out of date'
+                    : 'Up to date',
+                style: TextStyle(
+                  color: dirty ? Colors.brown : Colors.teal.shade800,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: PdfPreview(
+            key: ObjectKey(pdf),
+            build: (_) => pdf!,
+            useActions: false,
+            canDebug: false,
+            scrollViewDecoration: const BoxDecoration(color: paper),
+            padding: const EdgeInsets.all(18),
+            onError: (_, _) => const Center(
+              child: Text('Preview unavailable. Save the PDF to open it.'),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 800;
+    final compact =
+        MediaQuery.viewInsetsOf(context).bottom > 0 &&
+        MediaQuery.sizeOf(context).height < 550;
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: pdf == null
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                children: [
+                  if (!compact)
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: wide ? 24 : 8,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.layers_rounded,
+                            color: Color(0xff126854),
+                            size: 30,
+                          ),
+                          const SizedBox(width: 6),
+                          const Expanded(
+                            child: Text(
+                              'CV Studio',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.bold,
+                                color: ink,
+                              ),
+                            ),
+                          ),
+                          if (wide)
+                            OutlinedButton.icon(
+                              onPressed: dirty || busy ? null : save,
+                              icon: const Icon(Icons.download),
+                              label: const Text('Save PDF'),
+                            )
+                          else
+                            IconButton(
+                              tooltip: 'Save or share PDF',
+                              onPressed: dirty || busy ? null : save,
+                              icon: const Icon(Icons.ios_share),
+                            ),
+                          const SizedBox(width: 8),
+                          FilledButton.icon(
+                            onPressed: busy ? null : generate,
+                            icon: busy
+                                ? const SizedBox.square(
+                                    dimension: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.play_arrow),
+                            label: Text(
+                              busy
+                                  ? 'Compiling'
+                                  : wide
+                                  ? 'Generate PDF'
+                                  : 'Generate',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (!wide && !compact)
+                    Row(
+                      children: [
+                        for (final tab in [false, true])
+                          Expanded(
+                            child: TextButton(
+                              onPressed: () {
+                                focus.unfocus();
+                                setState(() => preview = tab);
+                              },
+                              style: TextButton.styleFrom(
+                                backgroundColor: tab == preview ? paper : null,
+                                shape: const RoundedRectangleBorder(),
+                              ),
+                              child: Text(tab ? 'PDF preview' : 'Editor'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  Expanded(
+                    child: wide
+                        ? Row(
+                            children: [
+                              Expanded(child: editor()),
+                              Expanded(child: output()),
+                            ],
+                          )
+                        : IndexedStack(
+                            index: preview ? 1 : 0,
+                            children: [editor(), output()],
+                          ),
+                  ),
+                ],
+              ),
       ),
     );
   }

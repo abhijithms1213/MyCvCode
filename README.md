@@ -1,17 +1,11 @@
-# mycvcode
+# CV Studio
 
-A new Flutter project.
+Run `flutter pub get`, then `flutter run` with your Android or iOS device selected.
 
-## Getting Started
+Use **Paste** to replace the editor contents with a complete single-file pdfLaTeX document and choose **Generate PDF**. Review the online compilation prompt. Use the share icon to download the current result or open the system share sheet on mobile. On small screens, switch between Editor and PDF preview.
 
-This project is a starting point for a Flutter application.
+The bundled sample and its PDF are in assets/. Edited source lives in memory only. Keep a separate copy before reloading or closing the app.
 
-A few resources to get you started if this is your first Flutter project:
+Compilation sends the complete source to https://latex.ytotech.com/builds/sync after confirmation. Avoid confidential material. Service limits and package availability apply. External files and custom fonts are not uploaded. Web preview uses PDF.js loaded from unpkg.com.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Run `flutter analyze` and `flutter test` to check the project.
