@@ -1,4 +1,4 @@
-# CV Studio
+# MyCvCode
 
 Run `flutter pub get`, then `flutter run` with your Android or iOS device selected.
 

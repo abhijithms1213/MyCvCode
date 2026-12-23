@@ -725,7 +725,7 @@ class _StudioState extends State<Studio> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              size.width < 390 ? 'CV' : 'CV Studio',
+                              size.width < 390 ? 'CV' : 'MyCvCode',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

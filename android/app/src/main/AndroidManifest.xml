@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <application
-        android:label="CV Studio"
+        android:label="MyCvCode"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <provider android:name=".GmailFileProvider"
