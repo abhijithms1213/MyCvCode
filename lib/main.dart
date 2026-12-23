@@ -3,25 +3,64 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'compiler.dart';
 import 'gmail.dart';
 import 'resume_document.dart';
 import 'line_numbers.dart';
 
-const ink = Color(0xff162338);
-const mint = Color(0xff78e3c2);
-const paper = Color(0xffe7ecf1);
+const _themeKey = 'darkMode';
+const _seed = Color(0xff126854);
 
-void main() => runApp(const ResumeApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  bool? saved;
+  try {
+    saved = await SharedPreferencesAsync().getBool(_themeKey);
+  } catch (error) {
+    debugPrint('Unable to load theme: $error');
+  }
+  runApp(ResumeApp(initialDark: saved));
+}
 
-class ResumeApp extends StatelessWidget {
-  const ResumeApp({super.key});
+class ResumeApp extends StatefulWidget {
+  const ResumeApp({super.key, this.initialDark});
+  final bool? initialDark;
+
+  @override
+  State<ResumeApp> createState() => _ResumeAppState();
+}
+
+class _ResumeAppState extends State<ResumeApp> {
+  late bool? dark = widget.initialDark;
+  final messenger = GlobalKey<ScaffoldMessengerState>();
+
+  Future<void> changeTheme(bool value) async {
+    setState(() => dark = value);
+    try {
+      await SharedPreferencesAsync().setBool(_themeKey, value);
+    } catch (_) {
+      messenger.currentState?.showSnackBar(
+        const SnackBar(
+          content: Text('Could not save the theme for next time.'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'My CvCode',
+    scaffoldMessengerKey: messenger,
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: const Color(0xff126854)),
-    home: const Studio(),
+    theme: ThemeData(colorSchemeSeed: _seed),
+    darkTheme: ThemeData(colorSchemeSeed: _seed, brightness: Brightness.dark),
+    themeMode: dark == null
+        ? ThemeMode.system
+        : dark!
+        ? ThemeMode.dark
+        : ThemeMode.light,
+    home: Studio(onThemeChanged: changeTheme),
   );
 }
 
@@ -40,6 +79,7 @@ class SourceController extends TextEditingController {
         withComposing: true,
       );
     }
+    final colors = Theme.of(context).colorScheme;
     final spans = <TextSpan>[];
     var start = 0;
     for (final match in tokens.allMatches(text)) {
@@ -50,10 +90,10 @@ class SourceController extends TextEditingController {
           text: token,
           style: TextStyle(
             color: token.startsWith('%')
-                ? const Color(0xff93a5be)
+                ? colors.onSurfaceVariant
                 : token.length == 1
-                ? const Color(0xffffce86)
-                : mint,
+                ? colors.tertiary
+                : colors.primary,
           ),
         ),
       );
@@ -65,7 +105,8 @@ class SourceController extends TextEditingController {
 }
 
 class Studio extends StatefulWidget {
-  const Studio({super.key});
+  const Studio({super.key, required this.onThemeChanged});
+  final ValueChanged<bool> onThemeChanged;
   @override
   State<Studio> createState() => _StudioState();
 }
@@ -141,8 +182,9 @@ class _StudioState extends State<Studio> {
     try {
       text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     } on PlatformException {
-      if (mounted)
+      if (mounted) {
         message('Clipboard unavailable. Long-press in the editor to paste.');
+      }
       return;
     }
     if (!mounted || busy) return;
@@ -156,8 +198,9 @@ class _StudioState extends State<Studio> {
           'Replace current code?',
           'Pasting replaces the entire document.',
           'Replace',
-        ))
+        )) {
       return;
+    }
     if (!mounted) return;
     final document = text;
     setState(() {
@@ -214,8 +257,9 @@ class _StudioState extends State<Studio> {
         ),
       );
     } on MissingPluginException {
-      if (mounted)
+      if (mounted) {
         message('Android saving unavailable. Your PDF is ready to share.');
+      }
     }
   }
 
@@ -394,34 +438,36 @@ class _StudioState extends State<Studio> {
     }
   }
 
+  ColorScheme get colors => Theme.of(context).colorScheme;
+
   Widget editor() => ColoredBox(
-    color: ink,
+    color: colors.surface,
     child: Column(
       children: [
         Container(
           height: 52,
-          color: const Color(0xff203049),
+          color: colors.surfaceContainerHigh,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
-              const Icon(Icons.code, color: mint, size: 20),
+              Icon(Icons.code, color: colors.primary, size: 20),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
                   'resume.tex',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: colors.onSurface,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
               TextButton.icon(
                 onPressed: busy ? null : pasteDocument,
-                icon: const Icon(Icons.content_paste, size: 18),
+                icon: Icon(Icons.content_paste, size: 18),
                 label: const Text('Paste'),
-                style: TextButton.styleFrom(foregroundColor: mint),
+                style: TextButton.styleFrom(foregroundColor: colors.primary),
               ),
               ValueListenableBuilder<UndoHistoryValue>(
                 valueListenable: history,
@@ -430,17 +476,17 @@ class _StudioState extends State<Studio> {
                   children: [
                     IconButton(
                       tooltip: 'Undo',
-                      color: Colors.white,
-                      disabledColor: Colors.white38,
+                      color: colors.onSurface,
+                      disabledColor: colors.onSurface.withValues(alpha: 0.38),
                       onPressed: !busy && state.canUndo ? history.undo : null,
-                      icon: const Icon(Icons.undo),
+                      icon: Icon(Icons.undo),
                     ),
                     IconButton(
                       tooltip: 'Redo',
-                      color: Colors.white,
-                      disabledColor: Colors.white38,
+                      color: colors.onSurface,
+                      disabledColor: colors.onSurface.withValues(alpha: 0.38),
                       onPressed: !busy && state.canRedo ? history.redo : null,
-                      icon: const Icon(Icons.redo),
+                      icon: Icon(Icons.redo),
                     ),
                   ],
                 ),
@@ -449,16 +495,20 @@ class _StudioState extends State<Studio> {
           ),
         ),
         Material(
-          color: const Color(0xff1b2c43),
+          color: colors.surfaceContainer,
           child: InkWell(
             onTap: () => jumpToLine(0),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
-                  const Icon(Icons.push_pin_outlined, color: mint, size: 16),
+                  Icon(
+                    Icons.push_pin_outlined,
+                    color: colors.primary,
+                    size: 16,
+                  ),
                   const SizedBox(width: 8),
-                  const Text('1', style: TextStyle(color: mint)),
+                  Text('1', style: TextStyle(color: colors.primary)),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -467,14 +517,18 @@ class _StudioState extends State<Studio> {
                           : source.text.split('\n').first,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: colors.onSurface,
                         fontFamily: 'monospace',
                         fontSize: 13,
                       ),
                     ),
                   ),
-                  const Icon(Icons.vertical_align_top, color: mint, size: 18),
+                  Icon(
+                    Icons.vertical_align_top,
+                    color: colors.primary,
+                    size: 18,
+                  ),
                 ],
               ),
             ),
@@ -482,7 +536,7 @@ class _StudioState extends State<Studio> {
         ),
         if (gmailStart(source.text) case final gmail?)
           Material(
-            color: const Color(0xff1b2c43),
+            color: colors.surfaceContainer,
             child: InkWell(
               onTap: () => jumpToLine(gmail.offset),
               child: Padding(
@@ -492,27 +546,32 @@ class _StudioState extends State<Studio> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.mail_outline, color: mint, size: 16),
+                    Icon(Icons.mail_outline, color: colors.primary, size: 16),
                     const SizedBox(width: 8),
-                    Text('${gmail.line}', style: const TextStyle(color: mint)),
+                    Text(
+                      '${gmail.line}',
+                      style: TextStyle(color: colors.primary),
+                    ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         'Gmail start',
-                        style: TextStyle(color: Colors.white, fontSize: 13),
+                        style: TextStyle(color: colors.onSurface, fontSize: 13),
                       ),
                     ),
                     Text(
                       gmail.enabled ? 'ON' : 'OFF',
                       style: TextStyle(
-                        color: gmail.enabled ? mint : Colors.white70,
+                        color: gmail.enabled
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     const SizedBox(width: 10),
-                    const Icon(
+                    Icon(
                       Icons.vertical_align_bottom,
-                      color: mint,
+                      color: colors.primary,
                       size: 18,
                     ),
                   ],
@@ -521,38 +580,40 @@ class _StudioState extends State<Studio> {
             ),
           ),
         Expanded(
-          child: Theme(
-            data: ThemeData.dark(),
-            child: CustomPaint(
-              key: editorFrame,
-              foregroundPainter: LineNumbers(editorFrame, source, editorScroll),
-              child: TextField(
-                scrollController: editorScroll,
-                controller: source,
-                undoController: history,
-                focusNode: focus,
-                readOnly: busy,
-                expands: true,
-                maxLines: null,
-                minLines: null,
-                onChanged: (_) => setState(() {}),
-                autocorrect: false,
-                enableSuggestions: false,
-                smartQuotesType: SmartQuotesType.disabled,
-                smartDashesType: SmartDashesType.disabled,
-                textAlignVertical: TextAlignVertical.top,
-                cursorColor: mint,
-                style: const TextStyle(
-                  fontFamily: 'monospace',
-                  fontSize: 14,
-                  height: 1.6,
-                  color: Color(0xffedf1fa),
-                ),
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.fromLTRB(48, 12, 12, 12),
-                  hintText: 'Paste your LaTeX document here',
-                ),
+          child: CustomPaint(
+            key: editorFrame,
+            foregroundPainter: LineNumbers(
+              editorFrame,
+              source,
+              editorScroll,
+              colors.onSurfaceVariant,
+            ),
+            child: TextField(
+              scrollController: editorScroll,
+              controller: source,
+              undoController: history,
+              focusNode: focus,
+              readOnly: busy,
+              expands: true,
+              maxLines: null,
+              minLines: null,
+              onChanged: (_) => setState(() {}),
+              autocorrect: false,
+              enableSuggestions: false,
+              smartQuotesType: SmartQuotesType.disabled,
+              smartDashesType: SmartDashesType.disabled,
+              textAlignVertical: TextAlignVertical.top,
+              cursorColor: colors.primary,
+              style: TextStyle(
+                fontFamily: 'monospace',
+                fontSize: 14,
+                height: 1.6,
+                color: colors.onSurface,
+              ),
+              decoration: const InputDecoration(
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.fromLTRB(48, 12, 12, 12),
+                hintText: 'Paste your LaTeX document here',
               ),
             ),
           ),
@@ -561,11 +622,11 @@ class _StudioState extends State<Studio> {
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
           child: Row(
             children: [
-              const Text('pdfLaTeX', style: TextStyle(color: mint)),
+              Text('pdfLaTeX', style: TextStyle(color: colors.primary)),
               const Spacer(),
               Text(
                 '${source.text.split('\n').length} lines',
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(color: colors.onSurfaceVariant),
               ),
             ],
           ),
@@ -575,23 +636,23 @@ class _StudioState extends State<Studio> {
   );
 
   Widget output() => ColoredBox(
-    color: paper,
+    color: colors.surfaceContainerHighest,
     child: Column(
       children: [
         Container(
           height: 52,
-          color: Colors.white,
+          color: colors.surface,
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
-              const Icon(Icons.picture_as_pdf_outlined, size: 19),
+              Icon(Icons.picture_as_pdf_outlined, size: 19),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   dirty ? 'Previous PDF' : pdfName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
               Text(
@@ -600,9 +661,7 @@ class _StudioState extends State<Studio> {
                     : dirty
                     ? 'Out of date'
                     : 'Up to date',
-                style: TextStyle(
-                  color: dirty ? Colors.brown : Colors.teal.shade800,
-                ),
+                style: TextStyle(color: dirty ? colors.error : colors.primary),
               ),
             ],
           ),
@@ -614,7 +673,9 @@ class _StudioState extends State<Studio> {
             build: (_) => pdf!,
             useActions: false,
             canDebug: false,
-            scrollViewDecoration: const BoxDecoration(color: paper),
+            scrollViewDecoration: BoxDecoration(
+              color: colors.surfaceContainerHighest,
+            ),
             padding: const EdgeInsets.all(18),
             onError: (_, _) => const Center(
               child: Text('Preview unavailable. Save the PDF to open it.'),
@@ -633,7 +694,7 @@ class _StudioState extends State<Studio> {
         MediaQuery.viewInsetsOf(context).bottom > 0 &&
         MediaQuery.sizeOf(context).height < 550;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: colors.surface,
       body: SafeArea(
         child: pdf == null
             ? const Center(child: CircularProgressIndicator())
@@ -647,21 +708,30 @@ class _StudioState extends State<Studio> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.layers_rounded,
-                            color: Color(0xff126854),
-                            size: 30,
+                          Tooltip(
+                            message: 'Dark mode',
+                            child: Switch(
+                              value: colors.brightness == Brightness.dark,
+                              onChanged: widget.onThemeChanged,
+                              thumbIcon: WidgetStateProperty.resolveWith(
+                                (states) => Icon(
+                                  states.contains(WidgetState.selected)
+                                      ? Icons.dark_mode
+                                      : Icons.light_mode,
+                                ),
+                              ),
+                            ),
                           ),
                           const SizedBox(width: 6),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'CV Studio',
+                              size.width < 390 ? 'CV' : 'CV Studio',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 19,
                                 fontWeight: FontWeight.bold,
-                                color: ink,
+                                color: colors.onSurface,
                               ),
                             ),
                           ),
@@ -669,14 +739,14 @@ class _StudioState extends State<Studio> {
                             IconButton(
                               tooltip: 'Share PDF',
                               onPressed: busy || downloading ? null : save,
-                              icon: const Icon(Icons.share),
+                              icon: Icon(Icons.share),
                             ),
                           if (wide || (preview && !dirty))
                             FilledButton.icon(
                               onPressed: busy || downloading || dirty
                                   ? null
                                   : download,
-                              icon: const Icon(Icons.download),
+                              icon: Icon(Icons.download),
                               label: Text(downloading ? 'Saving…' : 'Download'),
                             ),
                           if (wide) const SizedBox(width: 8),
@@ -690,7 +760,7 @@ class _StudioState extends State<Studio> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : const Icon(Icons.play_arrow),
+                                  : Icon(Icons.play_arrow),
                               label: Text(
                                 busy
                                     ? 'Compiling'
@@ -703,11 +773,11 @@ class _StudioState extends State<Studio> {
                       ),
                     ),
                   if (!compact && dirty)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
                       child: Text(
                         'Generate sends your LaTeX resume to latex.ytotech.com. The filename and Gmail metadata are removed first.',
-                        style: TextStyle(fontSize: 12, color: ink),
+                        style: TextStyle(fontSize: 12, color: colors.onSurface),
                       ),
                     ),
                   if (!wide && !compact)
@@ -721,7 +791,9 @@ class _StudioState extends State<Studio> {
                                 setState(() => preview = tab);
                               },
                               style: TextButton.styleFrom(
-                                backgroundColor: tab == preview ? paper : null,
+                                backgroundColor: tab == preview
+                                    ? colors.secondaryContainer
+                                    : null,
                                 shape: const RoundedRectangleBorder(),
                               ),
                               child: Text(tab ? 'PDF preview' : 'Editor'),

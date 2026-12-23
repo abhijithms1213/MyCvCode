@@ -4,9 +4,10 @@ import 'package:flutter/rendering.dart';
 /// Use the editor's laid-out caret positions so soft wraps, empty lines and
 /// text scaling all match the source without laying out the document twice.
 class LineNumbers extends CustomPainter {
-  LineNumbers(this.frame, this.source, ScrollController scroll)
+  LineNumbers(this.frame, this.source, ScrollController scroll, this.color)
     : super(repaint: Listenable.merge([source, scroll]));
 
+  final Color color;
   final GlobalKey frame;
   final TextEditingController source;
 
@@ -47,11 +48,7 @@ class LineNumbers extends CustomPainter {
       if (caret.bottom >= 0) {
         painter.text = TextSpan(
           text: '$number',
-          style: const TextStyle(
-            fontFamily: 'monospace',
-            fontSize: 12,
-            color: Color(0xff96a9c2),
-          ),
+          style: TextStyle(fontFamily: 'monospace', fontSize: 12, color: color),
         );
         painter.layout();
         painter.paint(
