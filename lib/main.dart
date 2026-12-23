@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 import 'compiler.dart';
+import 'line_numbers.dart';
 
 const ink = Color(0xff162338);
 const mint = Color(0xff78e3c2);
@@ -69,6 +70,8 @@ class Studio extends StatefulWidget {
 
 class _StudioState extends State<Studio> {
   final source = SourceController();
+  final editorFrame = GlobalKey();
+  final editorScroll = ScrollController();
   final focus = FocusNode();
   final history = UndoHistoryController();
   String sample = '', compiled = '';
@@ -98,6 +101,7 @@ class _StudioState extends State<Studio> {
 
   @override
   void dispose() {
+    editorScroll.dispose();
     history.dispose();
     source.dispose();
     focus.dispose();
@@ -162,6 +166,18 @@ class _StudioState extends State<Studio> {
     });
   }
 
+  void showPdf() {
+    focus.unfocus();
+    setState(() => preview = true);
+  }
+
+  void jumpToFirstLine() {
+    source.selection = const TextSelection.collapsed(offset: 0);
+    if (editorScroll.hasClients) {
+      editorScroll.jumpTo(editorScroll.position.minScrollExtent);
+    }
+  }
+
   Future<void> generate() async {
     focus.unfocus();
     final input = source.text;
@@ -170,7 +186,7 @@ class _StudioState extends State<Studio> {
       return;
     }
     if (!dirty) {
-      setState(() => preview = true);
+      showPdf();
       return;
     }
     if (!await confirm(
@@ -188,8 +204,8 @@ class _StudioState extends State<Studio> {
         setState(() {
           pdf = bytes;
           compiled = input;
-          preview = true;
         });
+        showPdf();
       }
     } on FormatException catch (e) {
       if (mounted) {
@@ -299,34 +315,71 @@ class _StudioState extends State<Studio> {
             ],
           ),
         ),
+        Material(
+          color: const Color(0xff1b2c43),
+          child: InkWell(
+            onTap: jumpToFirstLine,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.push_pin_outlined, color: mint, size: 16),
+                  const SizedBox(width: 8),
+                  const Text('1', style: TextStyle(color: mint)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      source.text.split('\n').first.trim().isEmpty
+                          ? 'Go to first line'
+                          : source.text.split('\n').first,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'monospace',
+                        fontSize: 13,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.vertical_align_top, color: mint, size: 18),
+                ],
+              ),
+            ),
+          ),
+        ),
         Expanded(
           child: Theme(
             data: ThemeData.dark(),
-            child: TextField(
-              controller: source,
-              undoController: history,
-              focusNode: focus,
-              readOnly: busy,
-              expands: true,
-              maxLines: null,
-              minLines: null,
-              onChanged: (_) => setState(() {}),
-              autocorrect: false,
-              enableSuggestions: false,
-              smartQuotesType: SmartQuotesType.disabled,
-              smartDashesType: SmartDashesType.disabled,
-              textAlignVertical: TextAlignVertical.top,
-              cursorColor: mint,
-              style: const TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 14,
-                height: 1.6,
-                color: Color(0xffedf1fa),
-              ),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.all(18),
-                hintText: 'Paste your LaTeX document here',
+            child: CustomPaint(
+              key: editorFrame,
+              foregroundPainter: LineNumbers(editorFrame, source, editorScroll),
+              child: TextField(
+                scrollController: editorScroll,
+                controller: source,
+                undoController: history,
+                focusNode: focus,
+                readOnly: busy,
+                expands: true,
+                maxLines: null,
+                minLines: null,
+                onChanged: (_) => setState(() {}),
+                autocorrect: false,
+                enableSuggestions: false,
+                smartQuotesType: SmartQuotesType.disabled,
+                smartDashesType: SmartDashesType.disabled,
+                textAlignVertical: TextAlignVertical.top,
+                cursorColor: mint,
+                style: const TextStyle(
+                  fontFamily: 'monospace',
+                  fontSize: 14,
+                  height: 1.6,
+                  color: Color(0xffedf1fa),
+                ),
+                decoration: const InputDecoration(
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.fromLTRB(48, 12, 12, 12),
+                  hintText: 'Paste your LaTeX document here',
+                ),
               ),
             ),
           ),
@@ -363,6 +416,8 @@ class _StudioState extends State<Studio> {
               Expanded(
                 child: Text(
                   dirty ? 'Previous PDF' : 'resume.pdf',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -398,7 +453,8 @@ class _StudioState extends State<Studio> {
 
   @override
   Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 800;
+    final size = MediaQuery.sizeOf(context);
+    final wide = size.width >= 800 && size.shortestSide >= 600;
     final compact =
         MediaQuery.viewInsetsOf(context).bottom > 0 &&
         MediaQuery.sizeOf(context).height < 550;
