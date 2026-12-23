@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:printing/printing.dart';
 import 'compiler.dart';
+import 'gmail.dart';
+import 'resume_document.dart';
 import 'line_numbers.dart';
 
 const ink = Color(0xff162338);
@@ -77,6 +79,7 @@ class _StudioState extends State<Studio> {
   String sample = '', compiled = '';
   Uint8List? pdf;
   bool busy = false, preview = false;
+  String pdfName = 'resume.pdf';
   bool get dirty => source.text != compiled;
 
   @override
@@ -178,34 +181,110 @@ class _StudioState extends State<Studio> {
     }
   }
 
+  Future<bool?> generationOptions(ResumeDocument doc, bool upload) {
+    var compose = false;
+    final issue = doc.draftError;
+    return showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          scrollable: true,
+          title: const Text('Generate PDF'),
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                doc.pdfName,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                upload
+                    ? 'Your LaTeX resume, including personal details, will be sent to latex.ytotech.com. The filename and Gmail comment block are removed first.'
+                    : 'Your PDF is ready. No new upload is needed.',
+              ),
+              if (doc.gmailEnabled) ...[
+                const Divider(height: 28),
+                if (issue != null)
+                  Text('Gmail details incomplete. $issue')
+                else if (!supportsGmail)
+                  const Text(
+                    'Open this document on Android or iOS to use Gmail.',
+                  )
+                else ...[
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: const Text('Open Gmail draft'),
+                    subtitle: Text(doc.recipient),
+                    value: compose,
+                    onChanged: (v) => update(() => compose = v ?? false),
+                  ),
+                  Text(doc.subject),
+                  if (compose) ...[
+                    const SizedBox(height: 12),
+                    Text(doc.body),
+                    const SizedBox(height: 12),
+                    Text(
+                      isIOS
+                          ? 'Save the PDF to Files, then attach it manually in Gmail. Review and tap Send yourself.'
+                          : 'Gmail will open with the PDF attached. Review the draft and tap Send yourself.',
+                    ),
+                  ],
+                ],
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, compose),
+              child: Text(upload ? 'Generate' : 'Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> generate() async {
     focus.unfocus();
     final input = source.text;
-    if (input.trim().isEmpty) {
+    final doc = parseResume(input);
+    if (doc.latex.isEmpty) {
       message('Paste a complete LaTeX document first.');
       return;
     }
-    if (!dirty) {
-      showPdf();
-      return;
-    }
-    if (!await confirm(
-          'Compile online?',
-          'Your entire LaTeX document, including any personal details, will be sent to latex.ytotech.com for PDF generation. Only send content you are comfortable sharing with this service.',
-          'Send & compile',
-        ) ||
-        !mounted) {
-      return;
-    }
+    final upload = pdf == null || parseResume(compiled).latex != doc.latex;
+    final compose = await generationOptions(doc, upload);
+    if (compose == null || !mounted) return;
     setState(() => busy = true);
     try {
-      final bytes = await compileLatex(input);
-      if (mounted) {
-        setState(() {
-          pdf = bytes;
-          compiled = input;
-        });
-        showPdf();
+      final bytes = upload ? await compileLatex(doc.latex) : pdf!;
+      if (!mounted) return;
+      pdf = bytes;
+      pdfName = doc.pdfName;
+      compiled = input;
+      showPdf();
+      if (compose) {
+        try {
+          await openGmail(doc, bytes);
+        } on PlatformException catch (e) {
+          if (mounted && e.code != 'cancelled') {
+            message(
+              e.code == 'attachment'
+                  ? 'Could not prepare the attachment. Your PDF is ready to share.'
+                  : 'Could not open Gmail. Check that Gmail is installed. Your PDF is ready.',
+            );
+          }
+        } on MissingPluginException {
+          if (mounted)
+            message('Gmail integration unavailable. Your PDF is ready.');
+        }
       }
     } on FormatException catch (e) {
       if (mounted) {
@@ -246,10 +325,10 @@ class _StudioState extends State<Studio> {
             TargetPlatform.android,
             TargetPlatform.iOS,
           ].contains(defaultTargetPlatform)) {
-        await Printing.sharePdf(bytes: pdf!, filename: 'resume.pdf');
+        await Printing.sharePdf(bytes: pdf!, filename: pdfName);
       } else {
         final path = await FileSaver.instance.saveFile(
-          name: 'resume',
+          name: pdfName.substring(0, pdfName.length - 4),
           bytes: pdf!,
           fileExtension: 'pdf',
           mimeType: MimeType.pdf,
@@ -415,7 +494,7 @@ class _StudioState extends State<Studio> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  dirty ? 'Previous PDF' : 'resume.pdf',
+                  dirty ? 'Previous PDF' : pdfName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -437,6 +516,7 @@ class _StudioState extends State<Studio> {
         Expanded(
           child: PdfPreview(
             key: ObjectKey(pdf),
+            pdfFileName: pdfName,
             build: (_) => pdf!,
             useActions: false,
             canDebug: false,

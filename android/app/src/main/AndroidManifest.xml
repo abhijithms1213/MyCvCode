@@ -4,6 +4,12 @@
         android:label="CV Studio"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <provider android:name=".GmailFileProvider"
+            android:authorities="${applicationId}.gmail"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/gmail_paths" />
+        </provider>
         <activity
             android:name=".MainActivity"
             android:exported="true"
