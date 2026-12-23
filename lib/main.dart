@@ -181,6 +181,38 @@ class _StudioState extends State<Studio> {
     }
   }
 
+  bool get android =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> saveResume(String name, Uint8List bytes) async {
+    const channel = MethodChannel('mycvcode/downloads');
+    try {
+      final saved = await channel.invokeMethod<String>('save', {
+        'filename': name,
+        'pdf': bytes,
+      });
+      if (mounted) message('Saved to Downloads/MyCvCode/${saved ?? name}');
+    } on PlatformException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.code == 'permission'
+                ? 'Allow storage access to save in Downloads/MyCvCode.'
+                : 'Could not save in Downloads/MyCvCode. Your PDF is ready to share.',
+          ),
+          action: SnackBarAction(
+            label: 'Retry',
+            onPressed: () => saveResume(name, bytes),
+          ),
+        ),
+      );
+    } on MissingPluginException {
+      if (mounted)
+        message('Android saving unavailable. Your PDF is ready to share.');
+    }
+  }
+
   Future<bool?> generationOptions(ResumeDocument doc, bool upload) {
     var compose = false;
     final issue = doc.draftError;
@@ -204,6 +236,10 @@ class _StudioState extends State<Studio> {
                     ? 'Your LaTeX resume, including personal details, will be sent to latex.ytotech.com. The filename and Gmail comment block are removed first.'
                     : 'Your PDF is ready. No new upload is needed.',
               ),
+              if (android) ...[
+                const SizedBox(height: 12),
+                const Text('A new copy will be saved in Downloads/MyCvCode.'),
+              ],
               if (doc.gmailEnabled) ...[
                 const Divider(height: 28),
                 if (issue != null)
@@ -270,6 +306,10 @@ class _StudioState extends State<Studio> {
       pdfName = doc.pdfName;
       compiled = input;
       showPdf();
+      if (android) {
+        await saveResume(doc.pdfName, bytes);
+        if (!mounted) return;
+      }
       if (compose) {
         try {
           await openGmail(doc, bytes);
@@ -574,12 +614,16 @@ class _StudioState extends State<Studio> {
                           if (wide)
                             OutlinedButton.icon(
                               onPressed: dirty || busy ? null : save,
-                              icon: const Icon(Icons.download),
-                              label: const Text('Save PDF'),
+                              icon: Icon(
+                                android ? Icons.share : Icons.download,
+                              ),
+                              label: Text(android ? 'Share PDF' : 'Save PDF'),
                             )
                           else
                             IconButton(
-                              tooltip: 'Save or share PDF',
+                              tooltip: android
+                                  ? 'Share PDF'
+                                  : 'Save or share PDF',
                               onPressed: dirty || busy ? null : save,
                               icon: const Icon(Icons.ios_share),
                             ),

@@ -13,8 +13,19 @@ import kotlin.concurrent.thread
 class GmailFileProvider : FileProvider()
 
 class MainActivity : FlutterActivity() {
+    private val downloads by lazy { ResumeDownloads(this) }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        downloads.onPermissionResult(requestCode)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycvcode/downloads")
+            .setMethodCallHandler(downloads)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycvcode/gmail")
             .setMethodCallHandler { call, result ->
                 if (call.method != "compose") {
