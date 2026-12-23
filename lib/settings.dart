@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'privacy_policy.dart';
+import 'feedback_screen.dart';
 
 const _name = 'Abhijith MS';
 const _linkedin = String.fromEnvironment(
@@ -182,6 +183,19 @@ class SettingsScreen extends StatelessWidget {
                   secondary: const Icon(Icons.dark_mode_outlined),
                   value: theme.brightness == Brightness.dark,
                   onChanged: onThemeChanged,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.feedback_outlined),
+                  title: const Text('Complaints & feedback'),
+                  trailing: const Icon(Icons.chevron_right),
+                  enabled: _email.isNotEmpty,
+                  onTap: _email.isEmpty
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const FeedbackScreen(email: _email),
+                          ),
+                        ),
                 ),
                 ListTile(
                   leading: const Icon(Icons.privacy_tip_outlined),
