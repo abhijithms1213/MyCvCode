@@ -210,6 +210,14 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
 
+  void clearDocument() {
+    generateHighlight.reset();
+    setState(() {
+      source.clear();
+      preview = false;
+    });
+  }
+
   Future<void> pasteDocument() async {
     focus.unfocus();
     String? text;
@@ -427,19 +435,6 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
-              Icon(Icons.code, color: colors.primary, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'resume.tex',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
               FilledButton.icon(
                 onPressed: busy ? null : pasteDocument,
                 icon: const Icon(Icons.content_paste_rounded, size: 18),
@@ -476,6 +471,20 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                       },
                     ),
               ),
+              const SizedBox(width: 6),
+              IconButton.filled(
+                tooltip: 'Clear all LaTeX',
+                onPressed: busy || source.text.isEmpty ? null : clearDocument,
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xffc62828),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 22),
+              ),
+              const Spacer(),
               ValueListenableBuilder<UndoHistoryValue>(
                 valueListenable: history,
                 builder: (context, state, child) => Row(
@@ -500,6 +509,27 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                       icon: Icon(Icons.redo),
                     ),
                   ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          color: colors.surfaceContainerHigh,
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: Row(
+            children: [
+              Icon(Icons.code, color: colors.primary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'resume.tex',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
