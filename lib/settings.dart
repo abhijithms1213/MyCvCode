@@ -36,16 +36,9 @@ class SettingsScreen extends StatelessWidget {
 
   Future<void> _open(BuildContext context, Uri uri) async {
     final email = uri.scheme == 'mailto';
-    final payment = uri.scheme == 'upi' || uri.scheme == 'gpay';
-    final copyValue = email
-        ? uri.path
-        : payment
-        ? _upi
-        : uri.toString();
+    final copyValue = email ? uri.path : uri.toString();
     var message = email
         ? 'No email app could open this address.'
-        : payment
-        ? 'Could not open a payment app.'
         : 'Could not open this link in a browser.';
     const missing = 'Link launcher missing. Install a fresh build of MyCvCode.';
     try {
@@ -63,7 +56,7 @@ class SettingsScreen extends StatelessWidget {
         SnackBar(
           content: Text(message),
           action: SnackBarAction(
-            label: payment ? 'Copy UPI ID' : 'Copy',
+            label: 'Copy',
             onPressed: () => Clipboard.setData(ClipboardData(text: copyValue)),
           ),
         ),
@@ -71,60 +64,104 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _coffee(BuildContext context) async {
-    final ios = defaultTargetPlatform == TargetPlatform.iOS;
-    final params = {
-      'pa': _upi,
-      'pn': _name,
-      'am': '100.00',
-      'cu': 'INR',
-      'tn': 'Coffee for MyCvCode',
-      'tr': 'MYCV${DateTime.now().microsecondsSinceEpoch}',
-    };
-    final query = params.entries
-        .map((e) => '${e.key}=${Uri.encodeComponent(e.value)}')
-        .join('&');
-    final uri = Uri.parse('${ios ? "gpay://upi/pay" : "upi://pay"}?$query');
-    if (ios) {
-      await _open(context, uri);
-      return;
-    }
+    var copied = false;
     try {
-      final result = await const MethodChannel(
-        'mycvcode/support',
-      ).invokeMethod<Object>('openGooglePay', uri.toString());
-      if (!context.mounted || result == true || result == 'busy') return;
-      if (result != 'unavailable' && result != false) {
-        final message = switch (result) {
-          'reported' =>
-            'Google Pay reported success. Check your payment history for confirmation.',
-          'pending' => 'Payment pending. Check Google Pay before trying again.',
-          'failed' =>
-            'Google Pay reported a failed payment. Check your payment history before retrying.',
-          _ =>
-            'Google Pay closed without a result. Check your payment history before retrying.',
-        };
-        ScaffoldMessenger.of(context)
-          ..removeCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(message)));
-        return;
-      }
-    } on MissingPluginException {
-      // Use the generic launcher if the dedicated channel is unavailable.
+      await Clipboard.setData(const ClipboardData(text: _upi));
+      copied = true;
     } on PlatformException {
-      // Offer the system UPI chooser below.
+      // The ID remains selectable if clipboard access is restricted.
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Google Pay is unavailable.'),
-        action: SnackBarAction(
-          label: 'Other UPI app',
-          onPressed: () {
-            if (context.mounted) _open(context, uri);
-          },
+    final messenger = GlobalKey<ScaffoldMessengerState>();
+    if (copied) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        messenger.currentState?.showSnackBar(
+          const SnackBar(
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(milliseconds: 1200),
+            width: 180,
+            elevation: 0,
+            shape: StadiumBorder(),
+            content: Text('UPI ID copied', textAlign: TextAlign.center),
+          ),
+        );
+      });
+    }
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => ScaffoldMessenger(
+        key: messenger,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.pop(dialog, false),
+                ),
+              ),
+              AlertDialog(
+                icon: const Icon(Icons.local_cafe_outlined),
+                title: const Text('Buy me a coffee'),
+                scrollable: true,
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(copied ? 'UPI ID' : 'Select and copy this UPI ID'),
+                    const SizedBox(height: 8),
+                    const SelectableText(
+                      _upi,
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Paste the ID in Google Pay and verify the recipient before sending ₹100.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialog, false),
+                    child: const Text('Close'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialog, true),
+                    child: const Text('Open Google Pay'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
+    if (!context.mounted || open != true) return;
+    try {
+      final opened = defaultTargetPlatform == TargetPlatform.iOS
+          ? await launchUrl(
+              Uri.parse('gpay://'),
+              mode: LaunchMode.externalApplication,
+            )
+          : await const MethodChannel(
+              'mycvcode/support',
+            ).invokeMethod<bool>('openGooglePay');
+      if (opened == true) return;
+    } on PlatformException {
+      // The app may be unavailable on this device.
+    } on MissingPluginException {
+      // Older installations may lack the native launcher.
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not open Google Pay. Open your UPI app manually.',
+          ),
+        ),
+      );
+    }
   }
 
   @override

@@ -40,4 +40,4 @@ Use `% GMAIL: OFF` followed by `% END` to disable email. The default filename is
 
 Public defaults are in `lib/settings.dart`. Optional Dart defines override the profile links (`LINKEDIN_URL`, `INSTAGRAM_URL`, `GITHUB_URL`), email addresses (`CONTACT_EMAIL`, `ALTERNATE_EMAIL`) and receiving UPI address (`UPI_ID`). Missing destinations stay disabled. These values are visible in the distributed app. Never include credentials or payment secrets.
 
-The ₹100 coffee button opens Google Pay for review. MyCvCode does not confirm or track payments.
+Buy me a coffee reveals and copies the UPI ID. A separate tap opens Google Pay without passing a recipient or amount. Paste the ID manually and verify the recipient.
