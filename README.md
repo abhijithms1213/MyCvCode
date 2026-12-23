@@ -41,3 +41,11 @@ Use `% GMAIL: OFF` followed by `% END` to disable email. The default filename is
 Public defaults are in `lib/settings.dart`. Optional Dart defines override the profile links (`LINKEDIN_URL`, `INSTAGRAM_URL`, `GITHUB_URL`), email addresses (`CONTACT_EMAIL`, `ALTERNATE_EMAIL`) and receiving UPI address (`UPI_ID`). Missing destinations stay disabled. These values are visible in the distributed app. Never include credentials or payment secrets.
 
 Buy me a coffee reveals and copies the UPI ID. A separate tap opens Google Pay without passing a recipient or amount. Paste the ID manually and verify the recipient.
+
+## Android test builds
+
+Push to `debug` for a debug APK or `release` for a release-mode APK. A push to `main` does not start a build. Merge the changes you want to test into the chosen build branch before pushing.
+
+In GitHub, open **Actions**, select the completed **Android APK** run, and download `MyCvCode-<branch>-<run number>.apk` under **Artifacts**. The workflow requests 14 days of retention.
+
+Both modes use the project's debug signing configuration. Fresh runners can generate different signing keys. Android may require uninstalling a previous test install before installing a new one, which clears app data. Save your work first. Use a dedicated release signing key before distributing production builds.
