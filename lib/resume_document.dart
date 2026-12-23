@@ -23,11 +23,10 @@ class ResumeDocument {
     if (!RegExp(
       r'^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$',
     ).hasMatch(recipient)) {
-      return 'Check the gmail_id address.';
+      return 'Enter a valid recipient email address.';
     }
     if (subject.isEmpty) return 'Add an email subject.';
-    if (body.trim().isEmpty)
-      return 'Check the email body and its triple quotes.';
+    if (body.trim().isEmpty) return 'Add an email body.';
     return null;
   }
 }

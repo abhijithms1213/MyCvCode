@@ -48,6 +48,8 @@ class MainActivity : FlutterActivity() {
                         val uri = FileProvider.getUriForFile(this, "$packageName.gmail", file)
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             setPackage("com.google.android.gm")
+                            // Start a separate compose task even if an older draft is open.
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                             type = "application/pdf"
                             putExtra(Intent.EXTRA_EMAIL, arrayOf(requireNotNull(call.argument<String>("to"))))
                             putExtra(Intent.EXTRA_SUBJECT, call.argument<String>("subject"))

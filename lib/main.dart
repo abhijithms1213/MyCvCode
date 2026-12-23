@@ -6,6 +6,7 @@ import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'compiler.dart';
 import 'gmail.dart';
+import 'download_dialog.dart';
 import 'resume_document.dart';
 import 'line_numbers.dart';
 
@@ -118,6 +119,7 @@ class _StudioState extends State<Studio> {
   final focus = FocusNode();
   final history = UndoHistoryController();
   String sample = '', compiled = '';
+  ResumeDocument? confirmedDraft;
   Uint8List? pdf;
   bool busy = false, preview = false, downloading = false;
   String pdfName = 'resume.pdf';
@@ -263,74 +265,6 @@ class _StudioState extends State<Studio> {
     }
   }
 
-  Future<bool?> downloadOptions(ResumeDocument doc) {
-    var compose = false;
-    final issue = doc.draftError;
-    return showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          scrollable: true,
-          title: const Text('Download PDF?'),
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                doc.pdfName,
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              if (android) ...[
-                const SizedBox(height: 12),
-                const Text('A new copy will be saved in Downloads/MyCvCode.'),
-              ],
-              if (doc.gmailEnabled) ...[
-                const Divider(height: 28),
-                if (issue != null)
-                  Text('Gmail details incomplete. $issue')
-                else if (!supportsGmail)
-                  const Text(
-                    'Open this document on Android or iOS to use Gmail.',
-                  )
-                else ...[
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('Open Gmail draft'),
-                    subtitle: Text(doc.recipient),
-                    value: compose,
-                    onChanged: (v) => update(() => compose = v ?? false),
-                  ),
-                  Text(doc.subject),
-                  if (compose) ...[
-                    const SizedBox(height: 12),
-                    Text(doc.body),
-                    const SizedBox(height: 12),
-                    Text(
-                      isIOS
-                          ? 'Save the PDF to Files, then attach it manually in Gmail. Review and tap Send yourself.'
-                          : 'Gmail will open with the PDF attached. Review the draft and tap Send yourself.',
-                    ),
-                  ],
-                ],
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, compose),
-              child: Text(compose ? 'Download & open Gmail' : 'Download'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> generate() async {
     focus.unfocus();
     final input = source.text;
@@ -346,6 +280,7 @@ class _StudioState extends State<Studio> {
       if (!mounted) return;
       pdf = bytes;
       pdfName = doc.pdfName;
+      if (compiled != input) confirmedDraft = null;
       compiled = input;
       showPdf();
     } on FormatException catch (e) {
@@ -383,9 +318,15 @@ class _StudioState extends State<Studio> {
   Future<void> download() async {
     final bytes = pdf;
     if (dirty || busy || downloading || bytes == null) return;
-    final doc = parseResume(compiled);
-    final compose = await downloadOptions(doc);
-    if (!mounted || compose == null || dirty || pdf != bytes) return;
+    final choice = await showDownloadDialog(
+      context,
+      confirmedDraft ?? parseResume(compiled),
+      android: android,
+    );
+    if (!mounted || choice == null || dirty || pdf != bytes) return;
+    final doc = choice.document;
+    final compose = choice.compose;
+    if (compose) confirmedDraft = doc;
     setState(() => downloading = true);
     try {
       if (android) {
@@ -725,7 +666,7 @@ class _StudioState extends State<Studio> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              size.width < 390 ? 'CV' : 'MyCvCode',
+                              size.width < 390 ? 'CV' : 'CV Studio',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
