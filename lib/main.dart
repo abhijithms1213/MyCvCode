@@ -78,7 +78,7 @@ class _StudioState extends State<Studio> {
   final history = UndoHistoryController();
   String sample = '', compiled = '';
   Uint8List? pdf;
-  bool busy = false, preview = false;
+  bool busy = false, preview = false, downloading = false;
   String pdfName = 'resume.pdf';
   bool get dirty => source.text != compiled;
 
@@ -174,11 +174,17 @@ class _StudioState extends State<Studio> {
     setState(() => preview = true);
   }
 
-  void jumpToFirstLine() {
-    source.selection = const TextSelection.collapsed(offset: 0);
-    if (editorScroll.hasClients) {
-      editorScroll.jumpTo(editorScroll.position.minScrollExtent);
-    }
+  void jumpToLine(int offset) {
+    source.selection = TextSelection.collapsed(offset: offset);
+    if (!editorScroll.hasClients) return;
+    final position = editorScroll.position;
+    final top = LineNumbers.caretTop(editorFrame, offset);
+    if (top == null) return;
+    editorScroll.jumpTo(
+      (position.pixels + top - 4)
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble(),
+    );
   }
 
   bool get android =>
@@ -213,7 +219,7 @@ class _StudioState extends State<Studio> {
     }
   }
 
-  Future<bool?> generationOptions(ResumeDocument doc, bool upload) {
+  Future<bool?> downloadOptions(ResumeDocument doc) {
     var compose = false;
     final issue = doc.draftError;
     return showDialog<bool>(
@@ -221,7 +227,7 @@ class _StudioState extends State<Studio> {
       builder: (ctx) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
           scrollable: true,
-          title: const Text('Generate PDF'),
+          title: const Text('Download PDF?'),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -229,12 +235,6 @@ class _StudioState extends State<Studio> {
               Text(
                 doc.pdfName,
                 style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                upload
-                    ? 'Your LaTeX resume, including personal details, will be sent to latex.ytotech.com. The filename and Gmail comment block are removed first.'
-                    : 'Your PDF is ready. No new upload is needed.',
               ),
               if (android) ...[
                 const SizedBox(height: 12),
@@ -279,7 +279,7 @@ class _StudioState extends State<Studio> {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, compose),
-              child: Text(upload ? 'Generate' : 'Continue'),
+              child: Text(compose ? 'Download & open Gmail' : 'Download'),
             ),
           ],
         ),
@@ -296,8 +296,6 @@ class _StudioState extends State<Studio> {
       return;
     }
     final upload = pdf == null || parseResume(compiled).latex != doc.latex;
-    final compose = await generationOptions(doc, upload);
-    if (compose == null || !mounted) return;
     setState(() => busy = true);
     try {
       final bytes = upload ? await compileLatex(doc.latex) : pdf!;
@@ -306,26 +304,6 @@ class _StudioState extends State<Studio> {
       pdfName = doc.pdfName;
       compiled = input;
       showPdf();
-      if (android) {
-        await saveResume(doc.pdfName, bytes);
-        if (!mounted) return;
-      }
-      if (compose) {
-        try {
-          await openGmail(doc, bytes);
-        } on PlatformException catch (e) {
-          if (mounted && e.code != 'cancelled') {
-            message(
-              e.code == 'attachment'
-                  ? 'Could not prepare the attachment. Your PDF is ready to share.'
-                  : 'Could not open Gmail. Check that Gmail is installed. Your PDF is ready.',
-            );
-          }
-        } on MissingPluginException {
-          if (mounted)
-            message('Gmail integration unavailable. Your PDF is ready.');
-        }
-      }
     } on FormatException catch (e) {
       if (mounted) {
         await showDialog<void>(
@@ -355,6 +333,42 @@ class _StudioState extends State<Studio> {
       }
     } finally {
       if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> download() async {
+    final bytes = pdf;
+    if (dirty || busy || downloading || bytes == null) return;
+    final doc = parseResume(compiled);
+    final compose = await downloadOptions(doc);
+    if (!mounted || compose == null || dirty || pdf != bytes) return;
+    setState(() => downloading = true);
+    try {
+      if (android) {
+        await saveResume(doc.pdfName, bytes);
+        if (!mounted) return;
+      } else if (!compose) {
+        await save();
+      }
+      if (compose) {
+        try {
+          await openGmail(doc, bytes);
+        } on PlatformException catch (e) {
+          if (mounted && e.code != 'cancelled') {
+            message(
+              e.code == 'attachment'
+                  ? 'Could not prepare the attachment. Your PDF is ready to share.'
+                  : 'Could not open Gmail. Check that Gmail is installed. Your PDF is ready.',
+            );
+          }
+        } on MissingPluginException {
+          if (mounted) {
+            message('Gmail integration unavailable. Your PDF is ready.');
+          }
+        }
+      }
+    } finally {
+      if (mounted) setState(() => downloading = false);
     }
   }
 
@@ -437,7 +451,7 @@ class _StudioState extends State<Studio> {
         Material(
           color: const Color(0xff1b2c43),
           child: InkWell(
-            onTap: jumpToFirstLine,
+            onTap: () => jumpToLine(0),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
@@ -466,6 +480,46 @@ class _StudioState extends State<Studio> {
             ),
           ),
         ),
+        if (gmailStart(source.text) case final gmail?)
+          Material(
+            color: const Color(0xff1b2c43),
+            child: InkWell(
+              onTap: () => jumpToLine(gmail.offset),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.mail_outline, color: mint, size: 16),
+                    const SizedBox(width: 8),
+                    Text('${gmail.line}', style: const TextStyle(color: mint)),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Gmail start',
+                        style: TextStyle(color: Colors.white, fontSize: 13),
+                      ),
+                    ),
+                    Text(
+                      gmail.enabled ? 'ON' : 'OFF',
+                      style: TextStyle(
+                        color: gmail.enabled ? mint : Colors.white70,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Icon(
+                      Icons.vertical_align_bottom,
+                      color: mint,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         Expanded(
           child: Theme(
             data: ThemeData.dark(),
@@ -611,42 +665,49 @@ class _StudioState extends State<Studio> {
                               ),
                             ),
                           ),
-                          if (wide)
-                            OutlinedButton.icon(
-                              onPressed: dirty || busy ? null : save,
-                              icon: Icon(
-                                android ? Icons.share : Icons.download,
-                              ),
-                              label: Text(android ? 'Share PDF' : 'Save PDF'),
-                            )
-                          else
+                          if (android && (wide || preview) && !dirty)
                             IconButton(
-                              tooltip: android
-                                  ? 'Share PDF'
-                                  : 'Save or share PDF',
-                              onPressed: dirty || busy ? null : save,
-                              icon: const Icon(Icons.ios_share),
+                              tooltip: 'Share PDF',
+                              onPressed: busy || downloading ? null : save,
+                              icon: const Icon(Icons.share),
                             ),
-                          const SizedBox(width: 8),
-                          FilledButton.icon(
-                            onPressed: busy ? null : generate,
-                            icon: busy
-                                ? const SizedBox.square(
-                                    dimension: 16,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  )
-                                : const Icon(Icons.play_arrow),
-                            label: Text(
-                              busy
-                                  ? 'Compiling'
-                                  : wide
-                                  ? 'Generate PDF'
-                                  : 'Generate',
+                          if (wide || (preview && !dirty))
+                            FilledButton.icon(
+                              onPressed: busy || downloading || dirty
+                                  ? null
+                                  : download,
+                              icon: const Icon(Icons.download),
+                              label: Text(downloading ? 'Saving…' : 'Download'),
                             ),
-                          ),
+                          if (wide) const SizedBox(width: 8),
+                          if (wide || !preview || dirty)
+                            FilledButton.icon(
+                              onPressed: busy || downloading ? null : generate,
+                              icon: busy
+                                  ? const SizedBox.square(
+                                      dimension: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.play_arrow),
+                              label: Text(
+                                busy
+                                    ? 'Compiling'
+                                    : wide
+                                    ? 'Generate PDF'
+                                    : 'Generate',
+                              ),
+                            ),
                         ],
+                      ),
+                    ),
+                  if (!compact && dirty)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Text(
+                        'Generate sends your LaTeX resume to latex.ytotech.com. The filename and Gmail metadata are removed first.',
+                        style: TextStyle(fontSize: 12, color: ink),
                       ),
                     ),
                   if (!wide && !compact)

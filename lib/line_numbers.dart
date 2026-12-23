@@ -10,13 +10,21 @@ class LineNumbers extends CustomPainter {
   final GlobalKey frame;
   final TextEditingController source;
 
-  RenderEditable? _editable(RenderObject root) {
+  static RenderEditable? _editable(RenderObject root) {
     if (root is RenderEditable) return root;
     RenderEditable? result;
     root.visitChildren((child) {
       result ??= _editable(child);
     });
     return result;
+  }
+
+  static double? caretTop(GlobalKey frame, int offset) {
+    final root = frame.currentContext?.findRenderObject();
+    if (root == null) return null;
+    final editor = _editable(root);
+    if (editor == null || !editor.hasSize) return null;
+    return editor.getLocalRectForCaret(TextPosition(offset: offset)).top;
   }
 
   @override

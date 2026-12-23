@@ -34,6 +34,22 @@ class ResumeDocument {
 
 final _header = RegExp(r'^%\s*PDFNAME\b', caseSensitive: false);
 final _gmail = RegExp(r'^%\s*GMAIL\b', caseSensitive: false);
+final _gmailLine = RegExp(
+  r'^[ \t]*%[ \t]*GMAIL[ \t]*:[ \t]*(ON|OFF)[ \t]*\r?$',
+  caseSensitive: false,
+  multiLine: true,
+);
+
+({int offset, int line, bool enabled})? gmailStart(String source) {
+  final match = _gmailLine.firstMatch(source);
+  if (match == null) return null;
+  return (
+    offset: match.start,
+    line: '\n'.allMatches(source.substring(0, match.start)).length + 1,
+    enabled: match[1]!.toUpperCase() == 'ON',
+  );
+}
+
 final _end = RegExp(r'^%\s*END\s*$', caseSensitive: false);
 final _field = RegExp(
   r'^(gmail_id|subject|body)\s*:\s*(.*)$',
