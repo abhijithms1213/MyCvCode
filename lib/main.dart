@@ -112,7 +112,11 @@ class Studio extends StatefulWidget {
   State<Studio> createState() => _StudioState();
 }
 
-class _StudioState extends State<Studio> {
+class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
+  late final generateHighlight = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
   final source = SourceController();
   final editorFrame = GlobalKey();
   final editorScroll = ScrollController();
@@ -147,6 +151,7 @@ class _StudioState extends State<Studio> {
 
   @override
   void dispose() {
+    generateHighlight.dispose();
     editorScroll.dispose();
     history.dispose();
     source.dispose();
@@ -173,6 +178,32 @@ class _StudioState extends State<Studio> {
         ),
       ) ??
       false;
+
+  void applyHistory({required bool undo}) {
+    if (undo) {
+      history.undo();
+    } else {
+      history.redo();
+    }
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          width: 88,
+          backgroundColor: colors.inverseSurface.withValues(alpha: 0.6),
+          elevation: 0,
+          duration: const Duration(milliseconds: 500),
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          shape: const StadiumBorder(),
+          content: Text(
+            undo ? 'Undo' : 'Redo',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 12),
+          ),
+        ),
+      );
+  }
 
   void message(String text) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -212,6 +243,9 @@ class _StudioState extends State<Studio> {
       );
       preview = false;
     });
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      generateHighlight.forward(from: 0);
+    }
   }
 
   void showPdf() {
@@ -266,6 +300,7 @@ class _StudioState extends State<Studio> {
   }
 
   Future<void> generate() async {
+    generateHighlight.reset();
     focus.unfocus();
     final input = source.text;
     final doc = parseResume(input);
@@ -404,11 +439,41 @@ class _StudioState extends State<Studio> {
                   ),
                 ),
               ),
-              TextButton.icon(
+              FilledButton.icon(
                 onPressed: busy ? null : pasteDocument,
-                icon: Icon(Icons.content_paste, size: 18),
+                icon: const Icon(Icons.content_paste_rounded, size: 18),
                 label: const Text('Paste'),
-                style: TextButton.styleFrom(foregroundColor: colors.primary),
+                style:
+                    FilledButton.styleFrom(
+                      foregroundColor: colors.onPrimary,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      elevation: busy ? 0 : 3,
+                      shadowColor: colors.primary.withValues(alpha: 0.45),
+                    ).copyWith(
+                      backgroundBuilder: (context, states, child) {
+                        if (states.contains(WidgetState.disabled)) {
+                          return child!;
+                        }
+                        return Ink(
+                          decoration: ShapeDecoration(
+                            shape: const StadiumBorder(),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                colors.primary,
+                                Color.lerp(
+                                  colors.primary,
+                                  colors.tertiary,
+                                  0.7,
+                                )!,
+                              ],
+                            ),
+                          ),
+                          child: child,
+                        );
+                      },
+                    ),
               ),
               ValueListenableBuilder<UndoHistoryValue>(
                 valueListenable: history,
@@ -419,14 +484,18 @@ class _StudioState extends State<Studio> {
                       tooltip: 'Undo',
                       color: colors.onSurface,
                       disabledColor: colors.onSurface.withValues(alpha: 0.38),
-                      onPressed: !busy && state.canUndo ? history.undo : null,
+                      onPressed: !busy && state.canUndo
+                          ? () => applyHistory(undo: true)
+                          : null,
                       icon: Icon(Icons.undo),
                     ),
                     IconButton(
                       tooltip: 'Redo',
                       color: colors.onSurface,
                       disabledColor: colors.onSurface.withValues(alpha: 0.38),
-                      onPressed: !busy && state.canRedo ? history.redo : null,
+                      onPressed: !busy && state.canRedo
+                          ? () => applyHistory(undo: false)
+                          : null,
                       icon: Icon(Icons.redo),
                     ),
                   ],
@@ -451,16 +520,17 @@ class _StudioState extends State<Studio> {
                   const SizedBox(width: 8),
                   Text('1', style: TextStyle(color: colors.primary)),
                   const SizedBox(width: 10),
+                  Text(
+                    'pdf name:',
+                    style: TextStyle(color: colors.onSurface, fontSize: 13),
+                  ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      source.text.split('\n').first.trim().isEmpty
-                          ? 'Go to first line'
-                          : source.text.split('\n').first,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      declaredPdfName(source.text) ?? 'Not found',
                       style: TextStyle(
-                        color: colors.onSurface,
-                        fontFamily: 'monospace',
+                        color: colors.primary,
+                        fontWeight: FontWeight.bold,
                         fontSize: 13,
                       ),
                     ),
@@ -666,7 +736,7 @@ class _StudioState extends State<Studio> {
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
-                              size.width < 390 ? 'CV' : 'CV Studio',
+                              size.width < 390 ? 'CV' : 'MyCvCode',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -692,22 +762,47 @@ class _StudioState extends State<Studio> {
                             ),
                           if (wide) const SizedBox(width: 8),
                           if (wide || !preview || dirty)
-                            FilledButton.icon(
-                              onPressed: busy || downloading ? null : generate,
-                              icon: busy
-                                  ? const SizedBox.square(
-                                      dimension: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : Icon(Icons.play_arrow),
-                              label: Text(
-                                busy
-                                    ? 'Compiling'
-                                    : wide
-                                    ? 'Generate PDF'
-                                    : 'Generate',
+                            AnimatedBuilder(
+                              animation: generateHighlight,
+                              builder: (context, child) {
+                                if (!generateHighlight.isAnimating) {
+                                  return child!;
+                                }
+                                final center =
+                                    (generateHighlight.value * 2 % 1) * 3 - 1.5;
+                                return ShaderMask(
+                                  blendMode: BlendMode.srcATop,
+                                  shaderCallback: (bounds) => LinearGradient(
+                                    begin: Alignment(center - 0.45, -0.2),
+                                    end: Alignment(center + 0.45, 0.2),
+                                    colors: const [
+                                      Colors.transparent,
+                                      Colors.white38,
+                                      Colors.transparent,
+                                    ],
+                                  ).createShader(bounds),
+                                  child: child,
+                                );
+                              },
+                              child: FilledButton.icon(
+                                onPressed: busy || downloading
+                                    ? null
+                                    : generate,
+                                icon: busy
+                                    ? const SizedBox.square(
+                                        dimension: 16,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Icon(Icons.play_arrow),
+                                label: Text(
+                                  busy
+                                      ? 'Compiling'
+                                      : wide
+                                      ? 'Generate PDF'
+                                      : 'Generate',
+                                ),
                               ),
                             ),
                         ],

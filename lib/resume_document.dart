@@ -55,14 +55,16 @@ final _field = RegExp(
   caseSensitive: false,
 );
 
-String _filename(String line) {
+String? declaredPdfName(String source) {
+  final end = source.indexOf(RegExp(r'[\r\n]'));
+  final line = (end < 0 ? source : source.substring(0, end)).trim();
   final match = RegExp(
     r'^%\s*PDFNAME\s*:\s*([^\\/:*?"<>|\x00-\x1F]+)\.pdf\s*$',
     caseSensitive: false,
   ).firstMatch(line);
   final stem = match?.group(1)?.trim();
   if (stem == null || stem.isEmpty || stem == '.' || stem == '..') {
-    return 'resume.pdf';
+    return null;
   }
   return '$stem.pdf';
 }
@@ -152,7 +154,7 @@ ResumeDocument parseResume(String source) {
   }
   return ResumeDocument(
     latex: code.join('\n').trim(),
-    pdfName: _filename(first),
+    pdfName: declaredPdfName(first) ?? 'resume.pdf',
     gmailEnabled: enabled,
     recipient: recipient,
     subject: subject,
