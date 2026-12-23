@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'privacy_policy.dart';
 
 const _name = 'Abhijith MS';
 const _linkedin = String.fromEnvironment(
@@ -167,6 +168,56 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 580),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                SwitchListTile(
+                  title: const Text('Dark mode'),
+                  secondary: const Icon(Icons.dark_mode_outlined),
+                  value: theme.brightness == Brightness.dark,
+                  onChanged: onThemeChanged,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: const Text('Privacy Policy'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (pageContext) => PrivacyPolicyScreen(
+                        developer: _name,
+                        email: _email,
+                        onContact: () => _open(
+                          pageContext,
+                          Uri(scheme: 'mailto', path: _email),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.info_outline),
+                  title: const Text('About'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).push(MaterialPageRoute<void>(builder: _buildAbout)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAbout(BuildContext context) {
+    final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final mobile =
         !kIsWeb &&
@@ -198,7 +249,7 @@ class SettingsScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: const Text('About')),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -206,13 +257,6 @@ class SettingsScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
-                SwitchListTile(
-                  title: const Text('Dark mode'),
-                  secondary: const Icon(Icons.dark_mode_outlined),
-                  value: theme.brightness == Brightness.dark,
-                  onChanged: onThemeChanged,
-                ),
-                const Divider(),
                 const SizedBox(height: 16),
                 Center(
                   child: CircleAvatar(
