@@ -2,6 +2,7 @@ package com.example.mycvcode
 
 import android.content.ClipData
 import android.content.Intent
+import android.net.Uri
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,6 +16,28 @@ class GmailFileProvider : FileProvider()
 class MainActivity : FlutterActivity() {
     private val downloads by lazy { ResumeDownloads(this) }
 
+    private val paymentRequest = 4733
+    private var paymentReply: MethodChannel.Result? = null
+
+    @Deprecated("FlutterActivity uses the legacy activity result API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != paymentRequest) return
+        val reply = paymentReply ?: return
+        paymentReply = null
+        // A response from a payment app is not proof of settlement.
+        val response = data?.getStringExtra("response")
+        val status = response?.split('&')?.firstOrNull {
+            it.substringBefore('=').equals("status", ignoreCase = true)
+        }?.substringAfter('=', "") ?: data?.getStringExtra("Status")
+        reply.success(when (status?.uppercase()) {
+            "SUCCESS" -> "reported"
+            "FAILURE", "FAILED" -> "failed"
+            "SUBMITTED", "PENDING" -> "pending"
+            else -> "unknown"
+        })
+    }
+
     override fun onRequestPermissionsResult(
         requestCode: Int, permissions: Array<out String>, grantResults: IntArray
     ) {
@@ -24,6 +47,35 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycvcode/support")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "openGooglePay") {
+                    result.notImplemented()
+                    return@setMethodCallHandler
+                }
+                val uri = Uri.parse(call.arguments as? String ?: "")
+                if (uri.scheme != "upi" || uri.host != "pay") {
+                    result.error("invalid", "Invalid payment link", null)
+                    return@setMethodCallHandler
+                }
+                if (paymentReply != null) {
+                    result.success("busy")
+                    return@setMethodCallHandler
+                }
+                paymentReply = result
+                try {
+                    val intent = Intent(Intent.ACTION_VIEW, uri)
+                        .setPackage("com.google.android.apps.nbu.paisa.user")
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, paymentRequest)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    paymentReply = null
+                    result.success("unavailable")
+                } catch (_: SecurityException) {
+                    paymentReply = null
+                    result.error("blocked", "Android blocked Google Pay", null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycvcode/downloads")
             .setMethodCallHandler(downloads)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycvcode/gmail")

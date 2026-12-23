@@ -9,6 +9,7 @@ import 'gmail.dart';
 import 'download_dialog.dart';
 import 'resume_document.dart';
 import 'line_numbers.dart';
+import 'settings.dart';
 
 const _themeKey = 'darkMode';
 const _seed = Color(0xff126854);
@@ -719,20 +720,21 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                       ),
                       child: Row(
                         children: [
-                          Tooltip(
-                            message: 'Dark mode',
-                            child: Switch(
-                              value: colors.brightness == Brightness.dark,
-                              onChanged: widget.onThemeChanged,
-                              thumbIcon: WidgetStateProperty.resolveWith(
-                                (states) => Icon(
-                                  states.contains(WidgetState.selected)
-                                      ? Icons.dark_mode
-                                      : Icons.light_mode,
+                          if (wide || !preview)
+                            Tooltip(
+                              message: 'Dark mode',
+                              child: Switch(
+                                value: colors.brightness == Brightness.dark,
+                                onChanged: widget.onThemeChanged,
+                                thumbIcon: WidgetStateProperty.resolveWith(
+                                  (states) => Icon(
+                                    states.contains(WidgetState.selected)
+                                        ? Icons.dark_mode
+                                        : Icons.light_mode,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
                           const SizedBox(width: 6),
                           Expanded(
                             child: Text(
@@ -745,6 +747,20 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                                 color: colors.onSurface,
                               ),
                             ),
+                          ),
+                          IconButton(
+                            tooltip: 'Settings',
+                            icon: const Icon(Icons.settings_outlined),
+                            onPressed: () {
+                              focus.unfocus();
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => SettingsScreen(
+                                    onThemeChanged: widget.onThemeChanged,
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                           if (android && (wide || preview) && !dirty)
                             IconButton(

@@ -35,3 +35,9 @@ Resume
 ```
 
 Use `% GMAIL: OFF` followed by `% END` to disable email. The default filename is `resume.pdf`. The Download dialog lets you review the draft and opt in each time. Android opens Gmail with the PDF attached. On iOS, save to Files, then manually attach that PDF in the prefilled Gmail draft. Review the recipient and attachment before tapping Send. The app never sends mail itself.
+
+## Settings and creator links
+
+Public defaults are in `lib/settings.dart`. Optional Dart defines override the profile links (`LINKEDIN_URL`, `INSTAGRAM_URL`, `GITHUB_URL`), email addresses (`CONTACT_EMAIL`, `ALTERNATE_EMAIL`) and receiving UPI address (`UPI_ID`). Missing destinations stay disabled. These values are visible in the distributed app. Never include credentials or payment secrets.
+
+The ₹100 coffee button opens Google Pay for review. MyCvCode does not confirm or track payments.
