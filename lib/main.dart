@@ -10,6 +10,7 @@ import 'download_dialog.dart';
 import 'resume_document.dart';
 import 'line_numbers.dart';
 import 'settings.dart';
+import 'workflow_guide.dart';
 
 const _themeKey = 'darkMode';
 const _seed = Color(0xff126854);
@@ -128,6 +129,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Uint8List? pdf;
   bool busy = false, preview = false, downloading = false;
   String pdfName = 'resume.pdf';
+  GuideStep? guideStep;
   bool get dirty => source.text != compiled;
 
   @override
@@ -148,7 +150,70 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       );
       pdf = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     });
+    await welcomeIfNeeded();
   }
+
+  Future<void> welcomeIfNeeded() async {
+    const key = 'workflowGuideSeen';
+    final preferences = SharedPreferencesAsync();
+    try {
+      if (await preferences.getBool(key) == true) return;
+    } catch (error) {
+      debugPrint('Unable to read guide preference: $error');
+    }
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    final start = await showWelcome(context);
+    if (!mounted) return;
+    if (start) await runGuide();
+    try {
+      await preferences.setBool(key, true);
+    } catch (error) {
+      debugPrint('Unable to remember guide preference: $error');
+    }
+  }
+
+  Future<void> runGuide() async {
+    focus.unfocus();
+    final originalTab = preview;
+    void selectStep(GuideStep step) {
+      if (!mounted) return;
+      setState(() {
+        guideStep = step;
+        preview = step == GuideStep.download;
+      });
+    }
+
+    selectStep(GuideStep.prompt);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      barrierColor: Colors.black26,
+      builder: (_) => WorkflowGuide(onStep: selectStep),
+    );
+    if (mounted) {
+      setState(() {
+        guideStep = null;
+        preview = originalTab;
+      });
+    }
+  }
+
+  Widget guideTarget(GuideStep step, Widget child) => DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: ShapeDecoration(
+      shape: StadiumBorder(
+        side: guideStep == step
+            ? const BorderSide(
+                color: Color(0xffffb942),
+                width: 3,
+                strokeAlign: BorderSide.strokeAlignOutside,
+              )
+            : BorderSide.none,
+      ),
+    ),
+    child: child,
+  );
 
   @override
   void dispose() {
@@ -437,41 +502,44 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
-              FilledButton.icon(
-                onPressed: busy ? null : pasteDocument,
-                icon: const Icon(Icons.content_paste_rounded, size: 18),
-                label: const Text('Paste'),
-                style:
-                    FilledButton.styleFrom(
-                      foregroundColor: colors.onPrimary,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      elevation: busy ? 0 : 3,
-                      shadowColor: colors.primary.withValues(alpha: 0.45),
-                    ).copyWith(
-                      backgroundBuilder: (context, states, child) {
-                        if (states.contains(WidgetState.disabled)) {
-                          return child!;
-                        }
-                        return Ink(
-                          decoration: ShapeDecoration(
-                            shape: const StadiumBorder(),
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                colors.primary,
-                                Color.lerp(
+              guideTarget(
+                GuideStep.paste,
+                FilledButton.icon(
+                  onPressed: busy ? null : pasteDocument,
+                  icon: const Icon(Icons.content_paste_rounded, size: 18),
+                  label: const Text('Paste'),
+                  style:
+                      FilledButton.styleFrom(
+                        foregroundColor: colors.onPrimary,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        elevation: busy ? 0 : 3,
+                        shadowColor: colors.primary.withValues(alpha: 0.45),
+                      ).copyWith(
+                        backgroundBuilder: (context, states, child) {
+                          if (states.contains(WidgetState.disabled)) {
+                            return child!;
+                          }
+                          return Ink(
+                            decoration: ShapeDecoration(
+                              shape: const StadiumBorder(),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
                                   colors.primary,
-                                  colors.tertiary,
-                                  0.7,
-                                )!,
-                              ],
+                                  Color.lerp(
+                                    colors.primary,
+                                    colors.tertiary,
+                                    0.7,
+                                  )!,
+                                ],
+                              ),
                             ),
-                          ),
-                          child: child,
-                        );
-                      },
-                    ),
+                            child: child,
+                          );
+                        },
+                      ),
+                ),
               ),
               const SizedBox(width: 6),
               IconButton.filled(
@@ -783,15 +851,17 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                           IconButton(
                             tooltip: 'Settings',
                             icon: const Icon(Icons.settings_outlined),
-                            onPressed: () {
+                            onPressed: () async {
                               focus.unfocus();
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => SettingsScreen(
-                                    onThemeChanged: widget.onThemeChanged,
-                                  ),
-                                ),
-                              );
+                              final replay = await Navigator.of(context)
+                                  .push<bool>(
+                                    MaterialPageRoute<bool>(
+                                      builder: (_) => SettingsScreen(
+                                        onThemeChanged: widget.onThemeChanged,
+                                      ),
+                                    ),
+                                  );
+                              if (mounted && replay == true) await runGuide();
                             },
                           ),
                           if (android && (wide || preview) && !dirty)
@@ -800,56 +870,69 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                               onPressed: busy || downloading ? null : save,
                               icon: Icon(Icons.share),
                             ),
-                          if (wide || (preview && !dirty))
-                            FilledButton.icon(
-                              onPressed: busy || downloading || dirty
-                                  ? null
-                                  : download,
-                              icon: Icon(Icons.download),
-                              label: Text(downloading ? 'Saving…' : 'Download'),
+                          if (wide ||
+                              (preview &&
+                                  (!dirty || guideStep == GuideStep.download)))
+                            guideTarget(
+                              GuideStep.download,
+                              FilledButton.icon(
+                                onPressed: busy || downloading || dirty
+                                    ? null
+                                    : download,
+                                icon: Icon(Icons.download),
+                                label: Text(
+                                  downloading ? 'Saving…' : 'Download',
+                                ),
+                              ),
                             ),
                           if (wide) const SizedBox(width: 8),
-                          if (wide || !preview || dirty)
-                            AnimatedBuilder(
-                              animation: generateHighlight,
-                              builder: (context, child) {
-                                if (!generateHighlight.isAnimating) {
-                                  return child!;
-                                }
-                                final center =
-                                    (generateHighlight.value * 2 % 1) * 3 - 1.5;
-                                return ShaderMask(
-                                  blendMode: BlendMode.srcATop,
-                                  shaderCallback: (bounds) => LinearGradient(
-                                    begin: Alignment(center - 0.45, -0.2),
-                                    end: Alignment(center + 0.45, 0.2),
-                                    colors: const [
-                                      Colors.transparent,
-                                      Colors.white38,
-                                      Colors.transparent,
-                                    ],
-                                  ).createShader(bounds),
-                                  child: child,
-                                );
-                              },
-                              child: FilledButton.icon(
-                                onPressed: busy || downloading
-                                    ? null
-                                    : generate,
-                                icon: busy
-                                    ? const SizedBox.square(
-                                        dimension: 16,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : Icon(Icons.play_arrow),
-                                label: Text(
-                                  busy
-                                      ? 'Compiling'
-                                      : wide
-                                      ? 'Generate PDF'
-                                      : 'Generate',
+                          if (wide ||
+                              !preview ||
+                              (dirty && guideStep != GuideStep.download))
+                            guideTarget(
+                              GuideStep.generate,
+                              AnimatedBuilder(
+                                animation: generateHighlight,
+                                builder: (context, child) {
+                                  if (!generateHighlight.isAnimating) {
+                                    return child!;
+                                  }
+                                  final center =
+                                      (generateHighlight.value * 2 % 1) * 3 -
+                                      1.5;
+                                  return ShaderMask(
+                                    blendMode: BlendMode.srcATop,
+                                    shaderCallback: (bounds) => LinearGradient(
+                                      begin: Alignment(center - 0.45, -0.2),
+                                      end: Alignment(center + 0.45, 0.2),
+                                      colors: const [
+                                        Colors.transparent,
+                                        Colors.white38,
+                                        Colors.transparent,
+                                      ],
+                                    ).createShader(bounds),
+                                    child: child,
+                                  );
+                                },
+                                child: FilledButton.icon(
+                                  onPressed: busy || downloading
+                                      ? null
+                                      : generate,
+                                  icon: busy
+                                      ? const SizedBox.square(
+                                          dimension: 16,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        )
+                                      : Icon(Icons.play_arrow),
+                                  label: Text(
+                                    busy
+                                        ? 'Compiling'
+                                        : wide
+                                        ? 'Generate PDF'
+                                        : 'Generate',
+                                  ),
                                 ),
                               ),
                             ),

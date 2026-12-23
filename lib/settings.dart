@@ -185,6 +185,12 @@ class SettingsScreen extends StatelessWidget {
                   onChanged: onThemeChanged,
                 ),
                 ListTile(
+                  leading: const Icon(Icons.school_outlined),
+                  title: const Text('How to use MyCvCode'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.pop(context, true),
+                ),
+                ListTile(
                   leading: const Icon(Icons.feedback_outlined),
                   title: const Text('Complaints & feedback'),
                   trailing: const Icon(Icons.chevron_right),
