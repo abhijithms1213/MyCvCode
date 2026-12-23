@@ -131,6 +131,10 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                   }),
                 ),
                 if (compose) ...[
+                  // Text(
+                  //   'Editing here? Swipe Gmail away from Recents before confirming to avoid reopening an old draft.',
+                  //   style: Theme.of(context).textTheme.bodySmall,
+                  // ),
                   field('To', recipient, email: true),
                   field('Subject', subject),
                   field('Body', body, multiline: true),
