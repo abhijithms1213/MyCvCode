@@ -9,6 +9,10 @@ import 'gmail.dart';
 import 'download_dialog.dart';
 import 'resume_document.dart';
 import 'line_numbers.dart';
+import 'editor_scroll_controller.dart';
+import 'latex_sections.dart';
+import 'saved_pdfs.dart';
+import 'zoomable_pdf_pages.dart';
 import 'settings.dart';
 import 'workflow_guide.dart';
 
@@ -121,7 +125,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   );
   final source = SourceController();
   final editorFrame = GlobalKey();
-  final editorScroll = ScrollController();
+  final editorScroll = EditorScrollController();
   final focus = FocusNode();
   final history = UndoHistoryController();
   String sample = '', compiled = '';
@@ -284,8 +288,6 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   }
 
   Future<void> pasteDocument() async {
-    //
-    //
     focus.unfocus();
     String? text;
     try {
@@ -301,16 +303,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       message('Copy your LaTeX code first.');
       return;
     }
-    if (source.text.isNotEmpty &&
-        source.text != sample &&
-        !await confirm(
-          'Replace current code?',
-          'Pasting replaces the entire document.',
-          'Replace',
-        )) {
-      return;
-    }
-    if (!mounted) return;
+    final previous = source.value;
     final document = text;
     setState(() {
       source.value = TextEditingValue(
@@ -319,6 +312,28 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       );
       preview = false;
     });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            previous.text.isEmpty ? 'Code pasted.' : 'Previous code replaced.',
+          ),
+          duration: const Duration(seconds: 3),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () {
+              if (!mounted) return;
+              generateHighlight.reset();
+              setState(() {
+                source.value = previous;
+                preview = false;
+              });
+            },
+          ),
+        ),
+      );
     if (!MediaQuery.disableAnimationsOf(context)) {
       generateHighlight.forward(from: 0);
     }
@@ -329,8 +344,123 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     setState(() => preview = true);
   }
 
+  List<int> get lineStarts => [
+    0,
+    for (final match in RegExp('\n').allMatches(source.text)) match.end,
+  ];
+
+  int selectionLine(List<int> starts, int offset) =>
+      starts.lastIndexWhere((start) => start <= offset);
+
+  void extendSelectionToLine(int line, {bool wholeLine = false}) {
+    final selection = source.selection;
+    if (!selection.isValid || busy) return;
+    final starts = lineStarts;
+    final target = (line - 1).clamp(0, starts.length - 1);
+    final current = selectionLine(starts, selection.extentOffset);
+    final column = selection.extentOffset - starts[current];
+    final end = target + 1 < starts.length
+        ? starts[target + 1] - 1
+        : source.text.length;
+    final offset = wholeLine
+        ? (starts[target] < selection.baseOffset ? starts[target] : end)
+        : (starts[target] + column).clamp(starts[target], end);
+    editorScroll.selecting = false;
+    source.selection = TextSelection(
+      baseOffset: selection.baseOffset,
+      extentOffset: offset,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) revealEditorOffset(offset);
+    });
+  }
+
+  Future<void> selectThroughLine() async {
+    final count = lineStarts.length;
+    var input = '';
+    String? error;
+    final line = await showDialog<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Select through line'),
+          content: TextField(
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (value) => input = value,
+            decoration: InputDecoration(
+              labelText: 'Line number (1–$count)',
+              errorText: error,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final number = int.tryParse(input);
+                if (number == null || number < 1 || number > count) {
+                  update(() => error = 'Enter a line from 1 to $count.');
+                  return;
+                }
+                Navigator.pop(context, number);
+              },
+              child: const Text('Select'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted && line != null) extendSelectionToLine(line, wholeLine: true);
+  }
+
+  Widget selectionControls() => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: source,
+    builder: (context, value, _) {
+      final active =
+          value.selection.isValid && !value.selection.isCollapsed && !busy;
+      if (!active) return const SizedBox(width: 48);
+      final line = selectionLine(lineStarts, value.selection.extentOffset) + 1;
+      return SizedBox(
+        width: 48,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              tooltip: 'Move selection end one line up',
+              onPressed: line > 1
+                  ? () => extendSelectionToLine(line - 1)
+                  : null,
+              icon: const Icon(Icons.arrow_upward),
+            ),
+            IconButton(
+              tooltip: 'Select through line number',
+              onPressed: selectThroughLine,
+              icon: const Icon(Icons.pin_outlined),
+            ),
+            IconButton(
+              tooltip: 'Move selection end one line down',
+              onPressed: line < lineStarts.length
+                  ? () => extendSelectionToLine(line + 1)
+                  : null,
+              icon: const Icon(Icons.arrow_downward),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
   void jumpToLine(int offset) {
+    editorScroll.selecting = false;
     source.selection = TextSelection.collapsed(offset: offset);
+    revealEditorOffset(offset);
+  }
+
+  void revealEditorOffset(int offset) {
     if (!editorScroll.hasClients) return;
     final position = editorScroll.position;
     final top = LineNumbers.caretTop(editorFrame, offset);
@@ -584,150 +714,142 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             ],
           ),
         ),
-        Container(
-          color: colors.surfaceContainerHigh,
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-          child: Row(
-            children: [
-              Icon(Icons.code, color: colors.primary, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'resume.tex',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: colors.onSurface,
-                    fontWeight: FontWeight.w600,
+        SizedBox(
+          height: 48,
+          child: ColoredBox(
+            color: colors.surfaceContainerHigh,
+            child: Row(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Text(
+                    'resume.tex',
+                    style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
-              ),
-            ],
+                const VerticalDivider(width: 1, indent: 8, endIndent: 8),
+                Expanded(
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    children: [
+                      if (gmailStart(source.text) case final gmail?)
+                        navigationTile(
+                          'Gmail start · ${gmail.enabled ? "ON" : "OFF"}',
+                          Icons.mail_outline,
+                          gmail.offset,
+                        ),
+                      for (final section in latexCommentSections(source.text))
+                        navigationTile(
+                          section.title,
+                          Icons.subject,
+                          section.offset,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         Material(
           color: colors.surfaceContainer,
           child: InkWell(
             onTap: () => jumpToLine(0),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: SizedBox(
+              height: 34,
               child: Row(
                 children: [
-                  Icon(
-                    Icons.push_pin_outlined,
-                    color: colors.primary,
-                    size: 16,
-                  ),
-                  const SizedBox(width: 8),
-                  Text('1', style: TextStyle(color: colors.primary)),
-                  const SizedBox(width: 10),
-                  Text(
-                    'pdf name:',
-                    style: TextStyle(color: colors.onSurface, fontSize: 13),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      declaredPdfName(source.text) ?? 'Not found',
-                      style: TextStyle(
-                        color: colors.primary,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
+                  SizedBox(
+                    width: 48,
+                    child: Center(
+                      child: Text(
+                        '1',
+                        style: TextStyle(color: colors.onSurfaceVariant),
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.vertical_align_top,
-                    color: colors.primary,
-                    size: 18,
+                  Expanded(
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: source,
+                      builder: (context, value, _) => SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Text(
+                          value.text.split('\n').first,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontFamily: 'monospace',
+                            fontSize: 14,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Icon(
+                      Icons.push_pin_outlined,
+                      size: 14,
+                      color: colors.primary,
+                    ),
                   ),
                 ],
               ),
             ),
           ),
         ),
-        if (gmailStart(source.text) case final gmail?)
-          Material(
-            color: colors.surfaceContainer,
-            child: InkWell(
-              onTap: () => jumpToLine(gmail.offset),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.mail_outline, color: colors.primary, size: 16),
-                    const SizedBox(width: 8),
-                    Text(
-                      '${gmail.line}',
-                      style: TextStyle(color: colors.primary),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Gmail start',
-                        style: TextStyle(color: colors.onSurface, fontSize: 13),
-                      ),
-                    ),
-                    Text(
-                      gmail.enabled ? 'ON' : 'OFF',
-                      style: TextStyle(
-                        color: gmail.enabled
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Icon(
-                      Icons.vertical_align_bottom,
-                      color: colors.primary,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         Expanded(
-          child: CustomPaint(
-            key: editorFrame,
-            foregroundPainter: LineNumbers(
-              editorFrame,
-              source,
-              editorScroll,
-              colors.onSurfaceVariant,
-            ),
-            child: TextField(
-              scrollController: editorScroll,
-              controller: source,
-              undoController: history,
-              focusNode: focus,
-              readOnly: busy,
-              expands: true,
-              maxLines: null,
-              minLines: null,
-              onChanged: (_) => setState(() {}),
-              autocorrect: false,
-              enableSuggestions: false,
-              smartQuotesType: SmartQuotesType.disabled,
-              smartDashesType: SmartDashesType.disabled,
-              textAlignVertical: TextAlignVertical.top,
-              cursorColor: colors.primary,
-              style: TextStyle(
-                fontFamily: 'monospace',
-                fontSize: 14,
-                height: 1.6,
-                color: colors.onSurface,
+          child: Row(
+            children: [
+              Expanded(
+                child: CustomPaint(
+                  key: editorFrame,
+                  foregroundPainter: LineNumbers(
+                    editorFrame,
+                    source,
+                    editorScroll,
+                    colors.onSurfaceVariant,
+                  ),
+                  child: Listener(
+                    onPointerMove: (_) {
+                      editorScroll.selecting = !source.selection.isCollapsed;
+                    },
+                    onPointerUp: (_) => editorScroll.selecting = false,
+                    onPointerCancel: (_) => editorScroll.selecting = false,
+                    child: TextField(
+                      scrollController: editorScroll,
+                      controller: source,
+                      undoController: history,
+                      focusNode: focus,
+                      readOnly: busy,
+                      expands: true,
+                      maxLines: null,
+                      minLines: null,
+                      onChanged: (_) => setState(() {}),
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      smartQuotesType: SmartQuotesType.disabled,
+                      smartDashesType: SmartDashesType.disabled,
+                      textAlignVertical: TextAlignVertical.top,
+                      cursorColor: colors.primary,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 14,
+                        height: 1.6,
+                        color: colors.onSurface,
+                      ),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.fromLTRB(48, 12, 12, 12),
+                        hintText: 'Paste your LaTeX document here',
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              decoration: const InputDecoration(
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.fromLTRB(48, 12, 12, 12),
-                hintText: 'Paste your LaTeX document here',
-              ),
-            ),
+              selectionControls(),
+            ],
           ),
         ),
         Padding(
@@ -736,6 +858,25 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             children: [
               Text('pdfLaTeX', style: TextStyle(color: colors.primary)),
               const Spacer(),
+              if (android) ...[
+                ActionChip(
+                  avatar: Icon(
+                    Icons.folder_open,
+                    size: 18,
+                    color: colors.primary,
+                  ),
+                  label: const Text('Saved PDFs'),
+                  backgroundColor: colors.secondaryContainer,
+                  side: BorderSide(color: colors.outlineVariant),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const SavedPdfs()),
+                  ),
+                ),
+                const Spacer(),
+              ],
               Text(
                 '${source.text.split('\n').length} lines',
                 style: TextStyle(color: colors.onSurfaceVariant),
@@ -747,54 +888,38 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     ),
   );
 
+  Widget navigationTile(String label, IconData icon, int offset) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 6),
+    child: ActionChip(
+      avatar: Icon(icon, size: 16),
+      label: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 230),
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+      tooltip: label,
+      onPressed: () => jumpToLine(offset),
+    ),
+  );
+
   Widget output() => ColoredBox(
     color: colors.surfaceContainerHighest,
-    child: Column(
-      children: [
-        Container(
-          height: 52,
-          color: colors.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              Icon(Icons.picture_as_pdf_outlined, size: 19),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  dirty ? 'Previous PDF' : pdfName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-              Text(
-                busy
-                    ? 'Compiling…'
-                    : dirty
-                    ? 'Out of date'
-                    : 'Up to date',
-                style: TextStyle(color: dirty ? colors.error : colors.primary),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: PdfPreview(
-            key: ObjectKey(pdf),
-            pdfFileName: pdfName,
-            build: (_) => pdf!,
-            useActions: false,
-            canDebug: false,
-            scrollViewDecoration: BoxDecoration(
-              color: colors.surfaceContainerHighest,
-            ),
-            padding: const EdgeInsets.all(18),
-            onError: (_, _) => const Center(
-              child: Text('Preview unavailable. Save the PDF to open it.'),
-            ),
-          ),
-        ),
-      ],
+    child: PdfPreview.builder(
+      key: ObjectKey(pdf),
+      pdfFileName: pdfName,
+      build: (_) => pdf!,
+      useActions: false,
+      canDebug: false,
+      pagesBuilder: (context, pages) =>
+          ZoomablePdfPages(key: ObjectKey(pdf), pages: pages),
+      dpi: 200,
+      previewPageMargin: const EdgeInsets.all(8),
+      scrollViewDecoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+      ),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+      onError: (_, _) => const Center(
+        child: Text('Preview unavailable. Save the PDF to open it.'),
+      ),
     ),
   );
 
@@ -937,14 +1062,6 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                               ),
                             ),
                         ],
-                      ),
-                    ),
-                  if (!compact && dirty)
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                      child: Text(
-                        'Generate sends your LaTeX resume to latex.ytotech.com. The filename and Gmail metadata are removed first.',
-                        style: TextStyle(fontSize: 12, color: colors.onSurface),
                       ),
                     ),
                   if (!wide && !compact)
