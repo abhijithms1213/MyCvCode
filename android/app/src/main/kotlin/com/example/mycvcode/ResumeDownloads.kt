@@ -18,6 +18,10 @@ class ResumeDownloads(private val activity: Activity) : MethodChannel.MethodCall
     private var pending: (() -> Unit)? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (call.method in listOf("list", "open", "rename", "delete")) {
+            manage(call, result)
+            return
+        }
         if (call.method != "save") {
             result.notImplemented()
             return
@@ -55,6 +59,70 @@ class ResumeDownloads(private val activity: Activity) : MethodChannel.MethodCall
         val resume = pending
         pending = null
         resume?.invoke()
+    }
+
+    private fun manage(call: MethodCall, result: MethodChannel.Result) {
+        thread {
+            try {
+                val resolver = activity.contentResolver
+                val entries = mutableListOf<Map<String, Any>>()
+                val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MyCvCode")
+                if (Build.VERSION.SDK_INT >= 29) {
+                    resolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        arrayOf("_id", "_display_name", "date_modified"),
+                        "relative_path = ? AND is_pending = 0",
+                        arrayOf("${Environment.DIRECTORY_DOWNLOADS}/MyCvCode/"), "date_modified DESC")?.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val name = cursor.getString(1)
+                            if (name.endsWith(".pdf", true)) entries.add(mapOf(
+                                "id" to android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cursor.getLong(0)).toString(),
+                                "name" to name, "modified" to cursor.getLong(2) * 1000))
+                        }
+                    }
+                } else {
+                    folder.listFiles()?.filter { it.isFile && it.extension.equals("pdf", true) }?.forEach {
+                        entries.add(mapOf("id" to it.name, "name" to it.name, "modified" to it.lastModified()))
+                    }
+                }
+                if (call.method == "list") {
+                    activity.runOnUiThread { result.success(entries.sortedByDescending { it["modified"] as Long }) }
+                    return@thread
+                }
+                val entry = entries.first { it["id"] == call.argument<String>("id") }
+                val file = File(folder, entry["name"] as String)
+                val uri = if (Build.VERSION.SDK_INT >= 29) android.net.Uri.parse(entry["id"] as String)
+                    else androidx.core.content.FileProvider.getUriForFile(activity, "${activity.packageName}.gmail", file)
+                when (call.method) {
+                    "open" -> {
+                        activity.runOnUiThread {
+                            try {
+                                activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                                    setDataAndType(uri, "application/pdf")
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                })
+                                result.success(null)
+                            } catch (e: Exception) { result.error("open", "No PDF viewer available. Install a PDF viewer and try again.", null) }
+                        }
+                        return@thread
+                    }
+                    "rename" -> {
+                        val name = requireNotNull(call.argument<String>("name")).trim()
+                        require(name.isNotEmpty() && name == File(name).name && name.endsWith(".pdf", true) && !name.contains('\\'))
+                        require(entries.none { it["name"] == name && it["id"] != entry["id"] }) { "A PDF with that name already exists." }
+                        if (Build.VERSION.SDK_INT >= 29) {
+                            check(resolver.update(uri, ContentValues().apply { put("_display_name", name) }, null, null) == 1)
+                        } else { check(file.renameTo(File(folder, name))) }
+                    }
+                    "delete" -> {
+                        if (Build.VERSION.SDK_INT >= 29) check(resolver.delete(uri, null, null) == 1)
+                        else check(file.delete())
+                    }
+                }
+                activity.runOnUiThread { result.success(null) }
+            } catch (e: Exception) {
+                activity.runOnUiThread { result.error("files", "Could not access or update this PDF. ${e.message ?: ""}", null) }
+            }
+        }
     }
 
     private fun save(name: String, bytes: ByteArray, result: MethodChannel.Result) {
