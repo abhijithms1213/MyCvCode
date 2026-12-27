@@ -134,23 +134,6 @@ Certification Name -- Issuing Organization
 ''',
     ),
     ResumePrompt(
-      title: 'Generate Your Personalized Resume',
-      description: 'Create your first resume using your professional details.',
-      instruction:
-          'Paste this prompt into the same conversation after ChatGPT has analyzed the reference LaTeX code.',
-      prompt: '''
-Customize the reference LaTeX resume code I provided earlier using my personal and professional details.
-
-Ensure the resume follows an ATS-friendly format.
-
-Include relevant sections based on my professional background.
-
-If any required information is missing, ask me relevant questions before completing the resume.
-
-Return the complete LaTeX resume code in a single LaTeX code block.
-''',
-    ),
-    ResumePrompt(
       title: 'Configure MyCvCode',
       description:
           'Enable automatic PDF naming, section navigation, and smart application emails.',
