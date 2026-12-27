@@ -132,6 +132,32 @@ class Studio extends StatefulWidget {
 }
 
 class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
+  static const mockPrompts = [
+    (
+      'Tailor a Resume',
+      'Create a clean one-page LaTeX resume tailored to this job description. Use only the experience and skills I provide, and keep every fact accurate.',
+    ),
+    (
+      'Rewrite the Summary',
+      'Rewrite my professional summary for this role using concise, measurable achievements. Return only the LaTeX section.',
+    ),
+    (
+      'Improve Experience Bullets',
+      'Improve the wording of my work experience bullets for ATS systems. Keep the original meaning and do not invent technologies or results.',
+    ),
+    (
+      'Organize Technical Skills',
+      'Create a Technical Skills section for this job using my existing skills. Group them clearly and include only skills I actually know.',
+    ),
+    (
+      'Reorder Resume Sections',
+      'Reorder my resume sections for this job and explain the priority briefly. Then return the complete pdfLaTeX document.',
+    ),
+    (
+      'Review and Fix LaTeX',
+      'Review this LaTeX resume for grammar, layout, missing details, and compile errors. Return corrected complete pdfLaTeX code.',
+    ),
+  ];
   late final generateHighlight = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1800),
@@ -303,6 +329,67 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Future<void> copyLatex() async {
     await Clipboard.setData(ClipboardData(text: source.text));
     if (mounted) message('LaTeX code copied.');
+  }
+
+  Future<void> showPrompts() async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Resume prompts'),
+        content: SizedBox(
+          width: 520,
+          child: ListView.separated(
+            shrinkWrap: true,
+            itemCount: mockPrompts.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            itemBuilder: (context, index) => Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 4, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            mockPrompts[index].$1,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(mockPrompts[index].$2),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Copy prompt',
+                      onPressed: () async {
+                        await Clipboard.setData(
+                          ClipboardData(text: mockPrompts[index].$2),
+                        );
+                        if (dialogContext.mounted) {
+                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                            const SnackBar(content: Text('Prompt copied.')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.copy_outlined),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> pasteDocument() async {
@@ -1304,168 +1391,193 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       body: SafeArea(
         child: pdf == null
             ? const Center(child: CircularProgressIndicator())
-            : Column(
+            : Stack(
+                fit: StackFit.expand,
                 children: [
-                  if (!compact)
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: wide ? 24 : 8,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        children: [
-                          if (wide || !preview)
-                            Tooltip(
-                              message: 'Dark mode',
-                              child: Switch(
-                                value: colors.brightness == Brightness.dark,
-                                onChanged: widget.onThemeChanged,
-                                thumbIcon: WidgetStateProperty.resolveWith(
-                                  (states) => Icon(
-                                    states.contains(WidgetState.selected)
-                                        ? Icons.dark_mode
-                                        : Icons.light_mode,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              size.width < 390 ? 'CV' : 'MyCvCode',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 19,
-                                fontWeight: FontWeight.bold,
-                                color: colors.onSurface,
-                              ),
-                            ),
+                  Column(
+                    children: [
+                      if (!compact)
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: wide ? 24 : 8,
+                            vertical: 12,
                           ),
-                          IconButton(
-                            tooltip: 'Settings',
-                            icon: const Icon(Icons.settings_outlined),
-                            onPressed: () async {
-                              focus.unfocus();
-                              final replay = await Navigator.of(context)
-                                  .push<bool>(
-                                    MaterialPageRoute<bool>(
-                                      builder: (_) => SettingsScreen(
-                                        onThemeChanged: widget.onThemeChanged,
+                          child: Row(
+                            children: [
+                              if (wide || !preview)
+                                Tooltip(
+                                  message: 'Dark mode',
+                                  child: Switch(
+                                    value: colors.brightness == Brightness.dark,
+                                    onChanged: widget.onThemeChanged,
+                                    thumbIcon: WidgetStateProperty.resolveWith(
+                                      (states) => Icon(
+                                        states.contains(WidgetState.selected)
+                                            ? Icons.dark_mode
+                                            : Icons.light_mode,
                                       ),
                                     ),
-                                  );
-                              if (mounted && replay == true) await runGuide();
-                            },
-                          ),
-                          if (android && (wide || preview) && !dirty)
-                            IconButton(
-                              tooltip: 'Share PDF',
-                              onPressed: busy || downloading ? null : save,
-                              icon: Icon(Icons.share),
-                            ),
-                          if (wide ||
-                              (preview &&
-                                  (!dirty || guideStep == GuideStep.download)))
-                            guideTarget(
-                              GuideStep.download,
-                              FilledButton.icon(
-                                onPressed: busy || downloading || dirty
-                                    ? null
-                                    : download,
-                                icon: Icon(Icons.download),
-                                label: Text(
-                                  downloading ? 'Saving…' : 'Download',
+                                  ),
                                 ),
-                              ),
-                            ),
-                          if (wide) const SizedBox(width: 8),
-                          if (wide ||
-                              !preview ||
-                              (dirty && guideStep != GuideStep.download))
-                            guideTarget(
-                              GuideStep.generate,
-                              AnimatedBuilder(
-                                animation: generateHighlight,
-                                builder: (context, child) {
-                                  if (!generateHighlight.isAnimating) {
-                                    return child!;
-                                  }
-                                  final center =
-                                      (generateHighlight.value * 2 % 1) * 3 -
-                                      1.5;
-                                  return ShaderMask(
-                                    blendMode: BlendMode.srcATop,
-                                    shaderCallback: (bounds) => LinearGradient(
-                                      begin: Alignment(center - 0.45, -0.2),
-                                      end: Alignment(center + 0.45, 0.2),
-                                      colors: const [
-                                        Colors.transparent,
-                                        Colors.white38,
-                                        Colors.transparent,
-                                      ],
-                                    ).createShader(bounds),
-                                    child: child,
-                                  );
-                                },
-                                child: FilledButton.icon(
-                                  onPressed: busy || downloading
-                                      ? null
-                                      : generate,
-                                  icon: busy
-                                      ? const SizedBox.square(
-                                          dimension: 16,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : Icon(Icons.play_arrow),
-                                  label: Text(
-                                    busy
-                                        ? 'Compiling'
-                                        : wide
-                                        ? 'Generate PDF'
-                                        : 'Generate',
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  size.width < 390 ? 'CV' : 'MyCvCode',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.bold,
+                                    color: colors.onSurface,
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  if (!wide && !compact)
-                    Row(
-                      children: [
-                        for (final tab in [false, true])
-                          Expanded(
-                            child: TextButton(
-                              onPressed: () {
-                                focus.unfocus();
-                                setState(() => preview = tab);
-                              },
-                              style: TextButton.styleFrom(
-                                backgroundColor: tab == preview
-                                    ? colors.secondaryContainer
-                                    : null,
-                                shape: const RoundedRectangleBorder(),
+                              IconButton(
+                                tooltip: 'Settings',
+                                icon: const Icon(Icons.settings_outlined),
+                                onPressed: () async {
+                                  focus.unfocus();
+                                  final replay = await Navigator.of(context)
+                                      .push<bool>(
+                                        MaterialPageRoute<bool>(
+                                          builder: (_) => SettingsScreen(
+                                            onThemeChanged:
+                                                widget.onThemeChanged,
+                                          ),
+                                        ),
+                                      );
+                                  if (mounted && replay == true) {
+                                    await runGuide();
+                                  }
+                                },
                               ),
-                              child: Text(tab ? 'PDF preview' : 'Editor'),
-                            ),
-                          ),
-                      ],
-                    ),
-                  Expanded(
-                    child: wide
-                        ? Row(
-                            children: [
-                              Expanded(child: editor()),
-                              Expanded(child: output()),
+                              if (android && (wide || preview) && !dirty)
+                                IconButton(
+                                  tooltip: 'Share PDF',
+                                  onPressed: busy || downloading ? null : save,
+                                  icon: Icon(Icons.share),
+                                ),
+                              if (wide ||
+                                  (preview &&
+                                      (!dirty ||
+                                          guideStep == GuideStep.download)))
+                                guideTarget(
+                                  GuideStep.download,
+                                  FilledButton.icon(
+                                    onPressed: busy || downloading || dirty
+                                        ? null
+                                        : download,
+                                    icon: Icon(Icons.download),
+                                    label: Text(
+                                      downloading ? 'Saving…' : 'Download',
+                                    ),
+                                  ),
+                                ),
+                              if (wide) const SizedBox(width: 8),
+                              if (wide ||
+                                  !preview ||
+                                  (dirty && guideStep != GuideStep.download))
+                                guideTarget(
+                                  GuideStep.generate,
+                                  AnimatedBuilder(
+                                    animation: generateHighlight,
+                                    builder: (context, child) {
+                                      if (!generateHighlight.isAnimating) {
+                                        return child!;
+                                      }
+                                      final center =
+                                          (generateHighlight.value * 2 % 1) *
+                                              3 -
+                                          1.5;
+                                      return ShaderMask(
+                                        blendMode: BlendMode.srcATop,
+                                        shaderCallback: (bounds) =>
+                                            LinearGradient(
+                                              begin: Alignment(
+                                                center - 0.45,
+                                                -0.2,
+                                              ),
+                                              end: Alignment(
+                                                center + 0.45,
+                                                0.2,
+                                              ),
+                                              colors: const [
+                                                Colors.transparent,
+                                                Colors.white38,
+                                                Colors.transparent,
+                                              ],
+                                            ).createShader(bounds),
+                                        child: child,
+                                      );
+                                    },
+                                    child: FilledButton.icon(
+                                      onPressed: busy || downloading
+                                          ? null
+                                          : generate,
+                                      icon: busy
+                                          ? const SizedBox.square(
+                                              dimension: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : Icon(Icons.play_arrow),
+                                      label: Text(
+                                        busy
+                                            ? 'Compiling'
+                                            : wide
+                                            ? 'Generate PDF'
+                                            : 'Generate',
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
-                          )
-                        : IndexedStack(
-                            index: preview ? 1 : 0,
-                            children: [editor(), output()],
                           ),
+                        ),
+                      if (!wide && !compact)
+                        Row(
+                          children: [
+                            for (final tab in [false, true])
+                              Expanded(
+                                child: TextButton(
+                                  onPressed: () {
+                                    focus.unfocus();
+                                    setState(() => preview = tab);
+                                  },
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: tab == preview
+                                        ? colors.secondaryContainer
+                                        : null,
+                                    shape: const RoundedRectangleBorder(),
+                                  ),
+                                  child: Text(tab ? 'PDF preview' : 'Editor'),
+                                ),
+                              ),
+                          ],
+                        ),
+                      Expanded(
+                        child: wide
+                            ? Row(
+                                children: [
+                                  Expanded(child: editor()),
+                                  Expanded(child: output()),
+                                ],
+                              )
+                            : IndexedStack(
+                                index: preview ? 1 : 0,
+                                children: [editor(), output()],
+                              ),
+                      ),
+                    ],
+                  ),
+                  PositionedDirectional(
+                    end: 16,
+                    bottom: 72,
+                    child: FloatingActionButton(
+                      onPressed: showPrompts,
+                      child: const Icon(Icons.auto_awesome),
+                    ),
                   ),
                 ],
               ),
