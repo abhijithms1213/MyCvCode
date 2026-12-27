@@ -475,16 +475,263 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   bool get android =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  Future<void> saveResume(String name, Uint8List bytes) async {
+  Widget _saveOptionCard(
+    BuildContext context, {
+    required String title,
+    required String description,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: selected
+              ? scheme.secondaryContainer
+              : scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: selected ? scheme.primary : scheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '$title\n',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    TextSpan(text: description),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<bool> saveResume(
+    String name,
+    Uint8List bytes, {
+    String? choice,
+    String? existingId,
+    String? backupName,
+    String? preferredChoice,
+  }) async {
     const channel = MethodChannel('mycvcode/downloads');
     try {
       final saved = await channel.invokeMethod<String>('save', {
         'filename': name,
         'pdf': bytes,
+        'choice': choice,
+        'existingId': existingId,
+        'backupName': backupName,
       });
       if (mounted) message('Saved to Downloads/MyCvCode/${saved ?? name}');
+      return true;
     } on PlatformException catch (error) {
-      if (!mounted) return;
+      if (!mounted) return false;
+      if (error.code == 'name_conflict' && error.details is Map) {
+        final details = error.details as Map;
+        final id = details['id'] as String;
+        final nextName = details['backupName'] as String;
+        if (preferredChoice != null && choice == null) {
+          if (preferredChoice == 'numbered') {
+            return saveResume(
+              nextName,
+              bytes,
+              preferredChoice: preferredChoice,
+            );
+          }
+          return saveResume(
+            name,
+            bytes,
+            choice: preferredChoice,
+            existingId: id,
+            backupName: nextName,
+            preferredChoice: preferredChoice,
+          );
+        }
+        String? selectedChoice;
+        final decision = await showDialog<String>(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (context, updateDialog) => AlertDialog(
+              scrollable: true,
+              title: const Text('PDF already exists'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          color: Theme.of(context).colorScheme.onErrorContainer,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'A PDF named $name is already saved.',
+                            style: TextStyle(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.onErrorContainer,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Choose an option carefully:',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 8),
+                  _saveOptionCard(
+                    context,
+                    title: 'Overwrite',
+                    description: 'Replaces the existing PDF permanently.',
+                    selected: selectedChoice == 'overwrite',
+                    onTap: () =>
+                        updateDialog(() => selectedChoice = 'overwrite'),
+                  ),
+                  const SizedBox(height: 8),
+                  _saveOptionCard(
+                    context,
+                    title: 'Keep both',
+                    description: 'Keeps the existing PDF with a numbered name.',
+                    selected: selectedChoice == 'swap',
+                    onTap: () => updateDialog(() => selectedChoice = 'swap'),
+                  ),
+                  const SizedBox(height: 8),
+                  _saveOptionCard(
+                    context,
+                    title: 'Save as numbered',
+                    description:
+                        'Keeps the existing PDF unchanged and saves this PDF with a numbered name.',
+                    selected: selectedChoice == 'numbered',
+                    onTap: () =>
+                        updateDialog(() => selectedChoice = 'numbered'),
+                  ),
+                  if (selectedChoice != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            const TextSpan(
+                              text: 'After Done\n',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                            TextSpan(
+                              text: selectedChoice == 'overwrite'
+                                  ? 'The existing PDF will be replaced permanently.\n\nNew file: $name'
+                                  : selectedChoice == 'swap'
+                                  ? 'The existing PDF will become $nextName.\n\nNew file: $name'
+                                  : 'The existing PDF will stay unchanged.\n\nNew file: $nextName',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        style: TextStyle(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onPrimaryContainer,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    try {
+                      await channel.invokeMethod<void>('open', {'id': id});
+                    } on PlatformException catch (e) {
+                      if (!dialogContext.mounted) return;
+                      await showDialog<void>(
+                        context: dialogContext,
+                        builder: (context) => AlertDialog(
+                          content: Text(e.message ?? 'Could not open the PDF.'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(context),
+                              child: const Text('OK'),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                  },
+                  child: const Text('View existing PDF'),
+                ),
+                FilledButton(
+                  onPressed: selectedChoice == null
+                      ? null
+                      : () => Navigator.pop(dialogContext, selectedChoice),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          ),
+        );
+        if (!mounted || decision == null) return false;
+        if (decision == 'numbered') {
+          return saveResume(nextName, bytes);
+        }
+        return saveResume(
+          name,
+          bytes,
+          choice: decision,
+          existingId: id,
+          backupName: nextName,
+        );
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -494,7 +741,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           ),
           action: SnackBarAction(
             label: 'Retry',
-            onPressed: () => saveResume(name, bytes),
+            onPressed: () =>
+                saveResume(name, bytes, preferredChoice: preferredChoice),
           ),
         ),
       );
@@ -503,6 +751,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         message('Android saving unavailable. Your PDF is ready to share.');
       }
     }
+    return false;
   }
 
   Future<void> generate() async {
@@ -571,8 +820,14 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     setState(() => downloading = true);
     try {
       if (android) {
-        await saveResume(doc.pdfName, bytes);
-        if (!mounted) return;
+        if (!await saveResume(
+              doc.pdfName,
+              bytes,
+              preferredChoice: choice.conflictChoice,
+            ) ||
+            !mounted) {
+          return;
+        }
       } else if (!compose) {
         await save();
       }

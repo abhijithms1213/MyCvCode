@@ -1,24 +1,90 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'gmail.dart';
 import 'resume_document.dart';
 
-typedef DownloadChoice = ({bool compose, ResumeDocument document});
+const _conflictChoiceKey = 'pdfConflictChoice';
+
+typedef DownloadChoice = ({
+  bool compose,
+  ResumeDocument document,
+  String conflictChoice,
+});
 
 Future<DownloadChoice?> showDownloadDialog(
   BuildContext context,
   ResumeDocument doc, {
   required bool android,
-}) {
+}) async {
+  var savedChoice = 'numbered';
+  var nameExists = false;
+  var lookupFailed = false;
+  String? numberedName;
+  if (android) {
+    try {
+      final stored = await SharedPreferencesAsync().getString(
+        _conflictChoiceKey,
+      );
+      if (const ['numbered', 'swap', 'overwrite'].contains(stored)) {
+        savedChoice = stored!;
+      }
+    } catch (_) {
+      // Use the default when preferences are unavailable.
+    }
+    try {
+      const channel = MethodChannel('mycvcode/downloads');
+      final entries = await channel.invokeListMethod<dynamic>('list') ?? [];
+      nameExists = entries.any(
+        (item) =>
+            ((item as Map)['name'] as String).toLowerCase() ==
+            doc.pdfName.toLowerCase(),
+      );
+      final stem = doc.pdfName.substring(0, doc.pdfName.length - 4);
+      final pattern = RegExp(
+        '^${RegExp.escape(stem)}(?: |_)\\((\\d+)\\)\\.pdf\$',
+        caseSensitive: false,
+      );
+      var highest = 0;
+      for (final item in entries) {
+        final match = pattern.firstMatch((item as Map)['name'] as String);
+        final number = match == null ? null : int.tryParse(match[1]!);
+        if (number != null && number > highest) highest = number;
+      }
+      numberedName = '$stem (${highest + 1}).pdf';
+    } catch (_) {
+      lookupFailed = true;
+    }
+  }
+  if (!context.mounted) return null;
   return showDialog<DownloadChoice>(
     context: context,
-    builder: (_) => _DownloadDialog(document: doc, android: android),
+    builder: (_) => _DownloadDialog(
+      document: doc,
+      android: android,
+      initialChoice: savedChoice,
+      nameExists: nameExists,
+      lookupFailed: lookupFailed,
+      numberedName: numberedName,
+    ),
   );
 }
 
 class _DownloadDialog extends StatefulWidget {
-  const _DownloadDialog({required this.document, required this.android});
+  const _DownloadDialog({
+    required this.document,
+    required this.android,
+    required this.initialChoice,
+    required this.nameExists,
+    required this.lookupFailed,
+    required this.numberedName,
+  });
   final ResumeDocument document;
   final bool android;
+  final String initialChoice;
+  final bool nameExists;
+  final bool lookupFailed;
+  final String? numberedName;
 
   @override
   State<_DownloadDialog> createState() => _DownloadDialogState();
@@ -26,6 +92,8 @@ class _DownloadDialog extends StatefulWidget {
 
 class _DownloadDialogState extends State<_DownloadDialog> {
   bool compose = false;
+  late String conflictChoice = widget.initialChoice;
+  late String? numberedName = widget.numberedName;
   String? error;
   late final recipient = TextEditingController(text: widget.document.recipient);
   late final subject = TextEditingController(text: widget.document.subject);
@@ -58,7 +126,11 @@ class _DownloadDialogState extends State<_DownloadDialog> {
         setState(() => error = draft.draftError);
         return;
       }
-      Navigator.pop(context, (compose: compose, document: draft));
+      Navigator.pop(context, (
+        compose: compose,
+        document: draft,
+        conflictChoice: widget.nameExists ? conflictChoice : 'numbered',
+      ));
     }
 
     Widget field(
@@ -105,12 +177,228 @@ class _DownloadDialogState extends State<_DownloadDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              doc.pdfName,
+              widget.nameExists && conflictChoice == 'numbered'
+                  ? numberedName ?? doc.pdfName
+                  : doc.pdfName,
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             if (android) ...[
               const SizedBox(height: 12),
               const Text('A new copy will be saved in Downloads/MyCvCode.'),
+              if (widget.lookupFailed)
+                const Text(
+                  'Could not check for an existing filename. A numbered copy will be used if needed.',
+                ),
+              if (widget.nameExists) ...[
+                const SizedBox(height: 12),
+                Material(
+                  color: Theme.of(context).colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(10),
+                  child: ListTile(
+                    leading: const Icon(Icons.file_copy_outlined),
+                    title: Text(
+                      'Existing filename found',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                    subtitle: Text.rich(
+                      TextSpan(
+                        children: [
+                          const TextSpan(text: 'Selected: '),
+                          TextSpan(
+                            text: conflictChoice == 'numbered'
+                                ? 'Save as numbered'
+                                : conflictChoice == 'swap'
+                                ? 'Keep both'
+                                : 'Overwrite',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const TextSpan(text: '\nTap to change approach'),
+                        ],
+                      ),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      const channel = MethodChannel('mycvcode/downloads');
+                      String? existingId;
+                      String? nextName;
+                      String? lookupError;
+                      try {
+                        final entries =
+                            await channel.invokeListMethod<dynamic>('list') ??
+                            [];
+                        final stem = doc.pdfName.substring(
+                          0,
+                          doc.pdfName.length - 4,
+                        );
+                        final pattern = RegExp(
+                          '^${RegExp.escape(stem)}(?: |_)\\((\\d+)\\)\\.pdf\$',
+                          caseSensitive: false,
+                        );
+                        var maxNumber = 0;
+                        for (final item in entries) {
+                          final entry = item as Map;
+                          final name = entry['name'] as String;
+                          if (name.toLowerCase() == doc.pdfName.toLowerCase()) {
+                            existingId = entry['id'] as String;
+                          }
+                          final match = pattern.firstMatch(name);
+                          final number = match == null
+                              ? null
+                              : int.tryParse(match[1]!);
+                          if (number != null && number > maxNumber) {
+                            maxNumber = number;
+                          }
+                        }
+                        nextName = '$stem (${maxNumber + 1}).pdf';
+                      } catch (_) {
+                        lookupError = 'Could not check saved PDFs.';
+                      }
+                      if (!context.mounted) return;
+                      var selection = conflictChoice;
+                      final result = await showDialog<String>(
+                        context: context,
+                        builder: (dialogContext) => StatefulBuilder(
+                          builder: (context, update) => AlertDialog(
+                            title: const Text('If the PDF name exists'),
+                            scrollable: true,
+                            content: RadioGroup<String>(
+                              groupValue: selection,
+                              onChanged: (value) =>
+                                  update(() => selection = value!),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final option in [
+                                    (
+                                      'numbered',
+                                      'Save as numbered',
+                                      'Keep the existing PDF and save the new PDF with a number.',
+                                    ),
+                                    (
+                                      'swap',
+                                      'Keep both (swap)',
+                                      'Rename the existing PDF with a number and give the new PDF the original name.',
+                                    ),
+                                    (
+                                      'overwrite',
+                                      'Overwrite',
+                                      'Permanently replace the existing PDF.',
+                                    ),
+                                  ])
+                                    RadioListTile<String>(
+                                      value: option.$1,
+                                      title: Text(option.$2),
+                                      subtitle: Text(option.$3),
+                                    ),
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.primaryContainer,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          const TextSpan(
+                                            text: 'After Download\n',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                          TextSpan(
+                                            text: selection == 'overwrite'
+                                                ? 'The existing PDF will be permanently replaced.\n\nNew file: ${doc.pdfName}'
+                                                : selection == 'swap'
+                                                ? 'The existing PDF will be renamed to ${nextName ?? 'a numbered name'}.\n\nNew file: ${doc.pdfName}'
+                                                : 'The existing PDF stays unchanged.\n\nNew file: ${nextName ?? 'a numbered name'}',
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  if (lookupError != null || existingId == null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        lookupError ??
+                                            'No existing PDF with this name was found.',
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            actions: [
+                              TextButton.icon(
+                                onPressed: existingId == null
+                                    ? null
+                                    : () async {
+                                        try {
+                                          await channel.invokeMethod<void>(
+                                            'open',
+                                            {'id': existingId},
+                                          );
+                                        } on PlatformException catch (e) {
+                                          if (!dialogContext.mounted) return;
+                                          ScaffoldMessenger.of(
+                                            dialogContext,
+                                          ).showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                e.message ??
+                                                    'Could not open the PDF.',
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                      },
+                                icon: const Icon(Icons.open_in_new),
+                                label: const Text('View existing PDF'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialogContext),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () =>
+                                    Navigator.pop(dialogContext, selection),
+                                child: const Text('Done'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                      if (result != null && mounted) {
+                        setState(() {
+                          conflictChoice = result;
+                          if (nextName != null) numberedName = nextName;
+                        });
+                        try {
+                          await SharedPreferencesAsync().setString(
+                            _conflictChoiceKey,
+                            result,
+                          );
+                        } catch (_) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Could not save your conflict preference.',
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      }
+                    },
+                  ),
+                ),
+              ],
             ],
             if (doc.gmailEnabled) ...[
               const Divider(height: 28),
@@ -173,6 +461,23 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                   field('To', recipient, email: true),
                   field('Subject', subject),
                   field('Body', body, multiline: true),
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Attachment name: ${doc.pdfName}\n'
+                      'Gmail uses this PDF name even when the saved file has a numbered name.',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     isIOS
