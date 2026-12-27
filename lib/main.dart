@@ -2,6 +2,7 @@ import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mycvcode/pages/resume_prompt_ui.dart';
 import 'package:printing/printing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'compiler.dart';
@@ -583,14 +584,14 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                     visualDensity: VisualDensity.compact,
                   ),
                   tooltip: 'Copy selected text',
-                  onPressed: () => Clipboard.setData(
-                    ClipboardData(
-                      text: value.text.substring(
-                        value.selection.start,
-                        value.selection.end,
-                      ),
-                    ),
-                  ),
+                  onPressed: () async {
+                    final selected = value.text.substring(
+                      value.selection.start,
+                      value.selection.end,
+                    );
+                    await Clipboard.setData(ClipboardData(text: selected));
+                    if (mounted) message('Selected code copied.');
+                  },
                   icon: const Icon(Icons.copy_outlined),
                 ),
                 IconButton(
@@ -601,15 +602,12 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                     visualDensity: VisualDensity.compact,
                   ),
                   tooltip: 'Cut selected text',
-                  onPressed: () {
-                    Clipboard.setData(
-                      ClipboardData(
-                        text: value.text.substring(
-                          value.selection.start,
-                          value.selection.end,
-                        ),
-                      ),
+                  onPressed: () async {
+                    final selected = value.text.substring(
+                      value.selection.start,
+                      value.selection.end,
                     );
+                    await Clipboard.setData(ClipboardData(text: selected));
                     final start = value.selection.start;
                     source.value = value.copyWith(
                       text: value.text.replaceRange(
@@ -620,6 +618,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                       selection: TextSelection.collapsed(offset: start),
                       composing: TextRange.empty,
                     );
+                    if (mounted) message('Selected code cut.');
                   },
                   icon: const Icon(Icons.content_cut_outlined),
                 ),
@@ -1574,9 +1573,28 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                   PositionedDirectional(
                     end: 16,
                     bottom: 72,
-                    child: FloatingActionButton(
-                      onPressed: showPrompts,
-                      child: const Icon(Icons.auto_awesome),
+                    child: ValueListenableBuilder<TextEditingValue>(
+                      valueListenable: source,
+                      builder: (context, value, button) {
+                        final selection = value.selection;
+                        return Visibility(
+                          visible: !selection.isValid || selection.isCollapsed,
+                          child: button!,
+                        );
+                      },
+                      child: FloatingActionButton(
+                        // onPressed: showPrompts,
+                        onPressed: () async {
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const ResumePromptsScreen(),
+                            ),
+                          );
+                        },
+
+                        tooltip: 'Resume prompts',
+                        child: const Icon(Icons.auto_awesome),
+                      ),
                     ),
                   ),
                 ],
