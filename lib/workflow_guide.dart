@@ -1,133 +1,158 @@
 import 'package:flutter/material.dart';
 
+import 'package:flutter/material.dart';
+
 Future<bool> showWelcome(BuildContext context) async {
   return await showDialog<bool>(
         context: context,
         barrierDismissible: false,
-        builder: (dialogContext) {
-          final theme = Theme.of(dialogContext);
-          final colors = theme.colorScheme;
+        builder: (_) => const _WelcomeDialog(),
+      ) ??
+      false;
+}
 
-          return AlertDialog(
-            scrollable: true,
-            insetPadding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 24,
-            ),
+class _WelcomeDialog extends StatelessWidget {
+  const _WelcomeDialog();
 
-            // Welcome icon
-            icon: Center(
-              child: Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colors.primaryContainer,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Icon(
-                  Icons.description_outlined,
-                  size: 34,
-                  color: colors.onPrimaryContainer,
+  static const _features = [
+    (
+      Icons.drive_file_rename_outline,
+      'Automatic file naming',
+      'Professional names, no manual renaming.',
+    ),
+    (
+      Icons.folder_open_rounded,
+      'Organized resumes',
+      'All your resumes saved in one place.',
+    ),
+    (
+      Icons.file_copy_rounded,
+      'Easy corrections',
+      'Update without creating duplicate files.',
+    ),
+    (
+      Icons.mail_rounded,
+      'Ready-to-send emails',
+      'Pre-filled, with your resume attached.',
+    ),
+    (
+      Icons.swap_horiz_rounded,
+      'Less app switching',
+      'Edit, preview and manage in one app.',
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Dialog(
+      clipBehavior: Clip.antiAlias,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Header and features scroll, buttons stay visible
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    _header(theme, colors),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+                      child: Column(
+                        children: [
+                          for (final (icon, title, text) in _features)
+                            _WelcomeFeature(
+                              icon: icon,
+                              title: title,
+                              description: text,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
 
-            title: const Text(
-              'Welcome to MyCvCode',
-              textAlign: TextAlign.center,
-            ),
-
-            content: SizedBox(
-              width: 420,
+            // Actions
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Center(
-                    child: Text(
-                      'Less manual work. More job applications.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 52,
+                    child: FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Get started'),
                     ),
                   ),
-
-                  const SizedBox(height: 20),
-
-                  Text(
-                    'Creating a resume with AI is easy. '
-                    'Everything afterward should be just as easy.',
-                    style: theme.textTheme.bodyMedium,
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  const _WelcomeFeature(
-                    icon: Icons.drive_file_rename_outline,
-                    title: 'Automatic file naming',
-                    description:
-                        'Professionally named resumes without manual renaming.',
-                  ),
-
-                  const _WelcomeFeature(
-                    icon: Icons.folder_open_outlined,
-                    title: 'Organized resumes',
-                    description:
-                        'Save and access all your resumes in one place.',
-                  ),
-
-                  const _WelcomeFeature(
-                    icon: Icons.file_copy_outlined,
-                    title: 'Hassle-free corrections',
-                    description:
-                        'Update resumes without unwanted duplicate files.',
-                  ),
-
-                  const _WelcomeFeature(
-                    icon: Icons.mail_outline_rounded,
-                    title: 'Ready-to-send emails',
-                    description: 'Pre-filled emails with your resume attached.',
-                  ),
-
-                  const _WelcomeFeature(
-                    icon: Icons.swap_horiz_rounded,
-                    title: 'Less app switching',
-                    description: 'Edit, preview and manage resumes in one app.',
-                  ),
-
-                  const SizedBox(height: 8),
-                  const Divider(),
-                  const SizedBox(height: 12),
-
-                  Center(
-                    child: Text(
-                      'Set up once. Apply with ease.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: colors.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Skip'),
                   ),
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
 
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Skip'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Get started'),
-              ),
-            ],
-          );
-        },
-      ) ??
-      false;
+  Widget _header(ThemeData theme, ColorScheme colors) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [colors.primary, colors.tertiary],
+        ),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 68,
+            height: 68,
+            decoration: BoxDecoration(
+              color: colors.onPrimary,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Icon(
+              Icons.description_rounded,
+              size: 36,
+              color: colors.primary,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Welcome to MyCvCode',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              color: colors.onPrimary,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Less manual work. More job applications.',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: colors.onPrimary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // Reusable welcome feature
@@ -147,23 +172,25 @@ class _WelcomeFeature extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 18),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: colors.primary.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
-              color: colors.secondaryContainer,
-              borderRadius: BorderRadius.circular(12),
+              color: colors.primary,
+              shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 22, color: colors.onSecondaryContainer),
+            child: Icon(icon, size: 20, color: colors.onPrimary),
           ),
-
-          const SizedBox(width: 14),
-
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,15 +198,14 @@ class _WelcomeFeature extends StatelessWidget {
                 Text(
                   title,
                   style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   description,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
-                    height: 1.4,
                   ),
                 ),
               ],
@@ -190,6 +216,8 @@ class _WelcomeFeature extends StatelessWidget {
     );
   }
 }
+
+// Reusable welcome feature
 
 // Onboarding steps
 enum GuideStep {
@@ -227,9 +255,7 @@ enum GuideStep {
     'Tap Generate to create your PDF. '
         'Check your resume in the preview and return to '
         'the editor if anything needs changing.',
-    'PDF generation sends your resume code to '
-        'latex.ytotech.com for online compilation. '
-        'Avoid including sensitive personal information.',
+    'Make corrections and regenerate your PDF anytime.',
   ),
 
   download(
@@ -238,7 +264,7 @@ enum GuideStep {
     'Tap Download to save your resume with its professional filename.\n\n'
         'If an application email is available, select Open Gmail draft '
         'to prepare your email with the resume attached.',
-    'Review your email and tap Send in Gmail yourself.',
+    'Review your email and tap Send',
   );
 
   const GuideStep(this.icon, this.title, this.description, this.note);
