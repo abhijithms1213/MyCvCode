@@ -48,6 +48,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
         latex: doc.latex,
         pdfName: doc.pdfName,
         gmailEnabled: doc.gmailEnabled,
+        fillEnabled: doc.fillEnabled,
         hasEnd: doc.hasEnd,
         recipient: recipient.text.trim(),
         subject: subject.text.trim(),
@@ -131,6 +132,40 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                   }),
                 ),
                 if (compose) ...[
+                  if (doc.fillEnabled)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onErrorContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Replace all placeholders and read carefully before sending. '
+                              'Check details such as [current_ctc], [expected_ctc], '
+                              'and [notice_period] in the email below.',
+                              style: TextStyle(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onErrorContainer,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   // Text(
                   //   'Editing here? Swipe Gmail away from Recents before confirming to avoid reopening an old draft.',
                   //   style: Theme.of(context).textTheme.bodySmall,
