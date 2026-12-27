@@ -382,9 +382,8 @@ Below is the job description for the position I am applying for.
 
 The job description may be provided as text or an image.
 
-Modify my LaTeX resume code to align with the relevant keywords, skills, and requirements mentioned in the job description.
-
-Optimize it for better ATS compatibility while keeping my qualifications and experience accurate.
+Update my resume LaTeX code to match the keywords
+and improve ATS score for this job role.
 
 Follow all previously configured MyCvCode formatting and metadata rules.
 
@@ -411,11 +410,8 @@ Return the complete LaTeX code inside a single LaTeX code block.
   static const String jobSpecificPrompt = r"""
 Below is the job description for the position I am applying for.
 
-The job description may be provided as text or an image.
-
-Modify my LaTeX resume code to align with the relevant keywords, skills, and requirements mentioned in the job description.
-
-Optimize it for better ATS compatibility while keeping my qualifications and experience accurate.
+Update my resume LaTeX code to match the keywords
+and improve ATS score for this job role.
 
 Follow all previously configured MyCvCode formatting and metadata rules.
 
