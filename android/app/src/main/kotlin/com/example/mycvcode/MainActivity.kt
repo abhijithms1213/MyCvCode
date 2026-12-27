@@ -1,5 +1,6 @@
 package com.example.mycvcode
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -25,36 +26,44 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        // Buy me a coffee (Google Pay)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycvcode/support")
             .setMethodCallHandler { call, result ->
                 if (call.method != "openGooglePay") {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
-                val args = call.arguments as? Map<*, *>
-                val upi = args?.get("upi") as? String
-                val amount = args?.get("amount") as? String
-                val uri = Uri.Builder()
-                    .scheme("upi")
-                    .authority("pay")
-                    .appendQueryParameter("pa", upi)
-                    .appendQueryParameter("pn", "Abhijith MS")
-                    .appendQueryParameter("am", amount ?: "100")
-                    .appendQueryParameter("cu", "INR")
-                    .build()
+                val upi = call.argument<String>("upi")
+                val amount = call.argument<String>("amount")
+                if (upi.isNullOrBlank()) {
+                    result.success(false)
+                    return@setMethodCallHandler
+                }
+                val uri = Uri.parse(
+                    "upi://pay?pa=${Uri.encode(upi, "@")}" +
+                        "&pn=${Uri.encode("Abhijith MS")}" +
+                        "&am=${Uri.encode("${amount ?: "100"}.00")}" +
+                        "&cu=INR" +
+                        "&tn=${Uri.encode("Buy me a coffee")}"
+                )
                 val launch = Intent(Intent.ACTION_VIEW, uri)
                     .setPackage("com.google.android.apps.nbu.paisa.user")
                 try {
                     startActivity(launch)
                     result.success(true)
-                } catch (_: android.content.ActivityNotFoundException) {
+                } catch (_: ActivityNotFoundException) {
                     result.success(false)
                 } catch (_: SecurityException) {
                     result.success(false)
                 }
             }
+
+        // Resume downloads
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycvcode/downloads")
             .setMethodCallHandler(downloads)
+
+        // Gmail: feedback and resume attachment
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "mycvcode/gmail")
             .setMethodCallHandler { call, result ->
                 if (call.method == "feedback") {
@@ -68,7 +77,7 @@ class MainActivity : FlutterActivity() {
                     try {
                         startActivity(intent)
                         result.success(true)
-                    } catch (_: android.content.ActivityNotFoundException) {
+                    } catch (_: ActivityNotFoundException) {
                         result.success(false)
                     } catch (_: SecurityException) {
                         result.success(false)

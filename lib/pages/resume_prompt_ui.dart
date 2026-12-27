@@ -218,7 +218,7 @@ class _ResumePromptsScreenState extends State<ResumePromptsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Resume Setup'),
+        title: const Text('Build Cv Using Ai'),
         actions: [
           PopupMenuButton<String>(
             tooltip: 'More options',
