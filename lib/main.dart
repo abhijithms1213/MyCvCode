@@ -17,6 +17,9 @@ import 'zoomable_pdf_pages.dart';
 import 'settings.dart';
 import 'workflow_guide.dart';
 
+// Set to true while testing the first-launch workflow guide.
+const bool showWorkflowGuideForTesting = true;
+
 const _themeKey = 'darkMode';
 const _seed = Color(0xff126854);
 
@@ -201,7 +204,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     const key = 'workflowGuideSeen';
     final preferences = SharedPreferencesAsync();
     try {
-      if (await preferences.getBool(key) == true) return;
+      if (!showWorkflowGuideForTesting &&
+          await preferences.getBool(key) == true) {
+        return;
+      }
     } catch (error) {
       debugPrint('Unable to read guide preference: $error');
     }
