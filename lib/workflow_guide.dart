@@ -105,9 +105,19 @@ class _WelcomeDialog extends StatelessWidget {
   }
 
   Widget _header(ThemeData theme, ColorScheme colors) {
+    final on = colors.onPrimary;
+
+    Widget circle(double size) => Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: on.withValues(alpha: 0.08),
+      ),
+    );
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -115,36 +125,86 @@ class _WelcomeDialog extends StatelessWidget {
           colors: [colors.primary, colors.tertiary],
         ),
       ),
-      child: Column(
+      child: Stack(
         children: [
-          Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-              color: colors.onPrimary,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Icon(
-              Icons.description_rounded,
-              size: 36,
-              color: colors.primary,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Welcome to MyCvCode',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              color: colors.onPrimary,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Less manual work. More job applications.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: colors.onPrimary,
+          // Soft background circles
+          Positioned(top: -50, right: -40, child: circle(160)),
+          Positioned(bottom: -60, left: -50, child: circle(150)),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 26),
+            child: SizedBox(
+              width: double.infinity,
+              child: Column(
+                children: [
+                  // Icon with halo
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: on.withValues(alpha: 0.15),
+                    ),
+                    child: CircleAvatar(
+                      radius: 30,
+                      backgroundColor: on,
+                      backgroundImage: const AssetImage(
+                        'assets/mycvcode_ico.png',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'Welcome to MyCvCode',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: on,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Positioning pill
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: on.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: on.withValues(alpha: 0.3)),
+                    ),
+                    child: Text(
+                      'Not another resume builder.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.labelMedium?.copyWith(color: on),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Headline
+                  Text(
+                    'Your job application\nworkflow, simplified.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: on,
+                      fontWeight: FontWeight.w800,
+                      height: 1.25,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    'AI creates your resume. We take care of\n'
+                    'the repetitive work that follows.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: on.withValues(alpha: 0.85),
+                      height: 1.5,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

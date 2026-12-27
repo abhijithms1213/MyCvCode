@@ -18,7 +18,7 @@ import 'settings.dart';
 import 'workflow_guide.dart';
 
 // Set to true while testing the first-launch workflow guide.
-const bool showWorkflowGuideForTesting = false;
+const bool showWorkflowGuideForTesting = true;
 
 const _themeKey = 'darkMode';
 const _seed = Color(0xff126854);
