@@ -31,13 +31,19 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                     return@setMethodCallHandler
                 }
-                val launch = packageManager.getLaunchIntentForPackage(
-                    "com.google.android.apps.nbu.paisa.user"
-                )
-                if (launch == null) {
-                    result.success(false)
-                    return@setMethodCallHandler
-                }
+                val args = call.arguments as? Map<*, *>
+                val upi = args?.get("upi") as? String
+                val amount = args?.get("amount") as? String
+                val uri = Uri.Builder()
+                    .scheme("upi")
+                    .authority("pay")
+                    .appendQueryParameter("pa", upi)
+                    .appendQueryParameter("pn", "Abhijith MS")
+                    .appendQueryParameter("am", amount ?: "100")
+                    .appendQueryParameter("cu", "INR")
+                    .build()
+                val launch = Intent(Intent.ACTION_VIEW, uri)
+                    .setPackage("com.google.android.apps.nbu.paisa.user")
                 try {
                     startActivity(launch)
                     result.success(true)

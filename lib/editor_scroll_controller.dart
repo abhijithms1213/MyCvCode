@@ -12,7 +12,7 @@ class EditorScrollController extends ScrollController {
       final now = _clock.elapsedMilliseconds;
       final elapsed = (now - _lastJump).clamp(0, 50);
       _lastJump = now;
-      final step = elapsed * 0.24;
+      final step = elapsed * 0.08;
       value = value.clamp(offset - step, offset + step);
     }
     super.jumpTo(value);

@@ -66,89 +66,10 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _coffee(BuildContext context) async {
-    var copied = false;
     try {
-      await Clipboard.setData(const ClipboardData(text: _upi));
-      copied = true;
-    } on PlatformException {
-      // The ID remains selectable if clipboard access is restricted.
-    }
-    if (!context.mounted) return;
-    final messenger = GlobalKey<ScaffoldMessengerState>();
-    if (copied) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        messenger.currentState?.showSnackBar(
-          const SnackBar(
-            behavior: SnackBarBehavior.floating,
-            duration: Duration(milliseconds: 1200),
-            width: 180,
-            elevation: 0,
-            shape: StadiumBorder(),
-            content: Text('UPI ID copied', textAlign: TextAlign.center),
-          ),
-        );
-      });
-    }
-    final open = await showDialog<bool>(
-      context: context,
-      builder: (dialog) => ScaffoldMessenger(
-        key: messenger,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.pop(dialog, false),
-                ),
-              ),
-              AlertDialog(
-                icon: const Icon(Icons.local_cafe_outlined),
-                title: const Text('Buy me a coffee'),
-                scrollable: true,
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(copied ? 'UPI ID' : 'Select and copy this UPI ID'),
-                    const SizedBox(height: 8),
-                    const SelectableText(
-                      _upi,
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Paste the ID in Google Pay and verify the recipient before sending ₹100.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialog, false),
-                    child: const Text('Close'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(dialog, true),
-                    child: const Text('Open Google Pay'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!context.mounted || open != true) return;
-    try {
-      final opened = defaultTargetPlatform == TargetPlatform.iOS
-          ? await launchUrl(
-              Uri.parse('gpay://'),
-              mode: LaunchMode.externalApplication,
-            )
-          : await const MethodChannel(
-              'mycvcode/support',
-            ).invokeMethod<bool>('openGooglePay');
+      final opened = await const MethodChannel(
+        'mycvcode/support',
+      ).invokeMethod<bool>('openGooglePay', {'upi': _upi, 'amount': '100'});
       if (opened == true) return;
     } on PlatformException {
       // The app may be unavailable on this device.
@@ -245,29 +166,6 @@ class SettingsScreen extends StatelessWidget {
           TargetPlatform.android,
           TargetPlatform.iOS,
         ].contains(defaultTargetPlatform);
-    Widget contact(
-      IconData icon,
-      String title,
-      String link, {
-      bool email = false,
-    }) {
-      final uri = email
-          ? Uri(scheme: 'mailto', path: link)
-          : Uri.tryParse(link);
-      final ready =
-          link.isNotEmpty && uri != null && (email || uri.scheme == 'https');
-      return ListTile(
-        leading: Icon(icon),
-        title: Text(title),
-        subtitle: Text(
-          ready ? link.replaceFirst('https://', '') : 'Not configured',
-        ),
-        trailing: ready ? const Icon(Icons.open_in_new, size: 18) : null,
-        enabled: ready,
-        onTap: ready ? () => _open(context, uri) : null,
-      );
-    }
-
     return Scaffold(
       appBar: AppBar(title: const Text('About')),
       body: SafeArea(
@@ -301,34 +199,75 @@ class SettingsScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
-                Text('Connect with me', style: theme.textTheme.titleMedium),
-                Card.outlined(
-                  margin: const EdgeInsets.symmetric(vertical: 12),
+                const SizedBox(height: 24),
+
+                Text(
+                  'About me',
+                  style: theme.textTheme.titleMedium,
+                  textAlign: TextAlign.center,
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  "I'm a Full-Stack Developer from Kerala "
+                  "I'm passionate about building simple, meaningful applications "
+                  "that solve everyday problems. I enjoy exploring new technologies, "
+                  "creating independent projects, and turning ideas into useful "
+                  "digital experiences.",
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.6,
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+                Center(
                   child: Column(
                     children: [
-                      contact(Icons.work_outline, 'LinkedIn', _linkedin),
-                      contact(Icons.code, 'GitHub', _github),
-                      contact(
-                        Icons.mail_outline,
-                        'Gmail · Resume contact',
-                        _email,
-                        email: true,
+                      Text(
+                        'Connect with me',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                      contact(
-                        Icons.alternate_email,
-                        'Alternative Gmail',
-                        _alternateEmail,
-                        email: true,
+                      const SizedBox(height: 12),
+
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        children: [
+                          contactText('LinkedIn', _linkedin, context),
+                          const Text('·'),
+                          contactText('GitHub', _github, context),
+                          const Text('·'),
+                          contactText('Instagram', _instagram, context),
+                        ],
                       ),
-                      contact(
-                        Icons.camera_alt_outlined,
-                        'Instagram',
-                        _instagram,
+
+                      const SizedBox(height: 12),
+
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        children: [
+                          contactText('Email', _email, context, email: true),
+                          const Text('·'),
+                          contactText(
+                            'Alternative email',
+                            _alternateEmail,
+                            context,
+                            email: true,
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 24),
                 FilledButton.icon(
                   icon: const Icon(Icons.local_cafe_outlined),
                   label: const Text('Buy me a coffee'),
@@ -344,4 +283,31 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget contactText(
+  String label,
+  String url,
+  BuildContext context, {
+  bool email = false,
+}) {
+  return InkWell(
+    borderRadius: BorderRadius.circular(6),
+    onTap: () async {
+      final uri = Uri.parse(email ? 'mailto:$url' : url);
+
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    },
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    ),
+  );
 }

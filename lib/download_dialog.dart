@@ -440,9 +440,7 @@ class _DownloadDialogState extends State<_DownloadDialog> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Replace all placeholders and read carefully before sending. '
-                              'Check details such as [current_ctc], [expected_ctc], '
-                              'and [notice_period] in the email below.',
+                              'Replace all placeholders in the email below.',
                               style: TextStyle(
                                 color: Theme.of(
                                   context,

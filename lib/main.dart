@@ -60,8 +60,21 @@ class _ResumeAppState extends State<ResumeApp> {
     title: 'My CvCode',
     scaffoldMessengerKey: messenger,
     debugShowCheckedModeBanner: false,
-    theme: ThemeData(colorSchemeSeed: _seed),
-    darkTheme: ThemeData(colorSchemeSeed: _seed, brightness: Brightness.dark),
+    theme: ThemeData(
+      colorSchemeSeed: _seed,
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        insetPadding: EdgeInsets.fromLTRB(16, 0, 16, 64),
+      ),
+    ),
+    darkTheme: ThemeData(
+      colorSchemeSeed: _seed,
+      brightness: Brightness.dark,
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        insetPadding: EdgeInsets.fromLTRB(16, 0, 16, 64),
+      ),
+    ),
     themeMode: dark == null
         ? ThemeMode.system
         : dark!
@@ -287,6 +300,11 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     });
   }
 
+  Future<void> copyLatex() async {
+    await Clipboard.setData(ClipboardData(text: source.text));
+    if (mounted) message('LaTeX code copied.');
+  }
+
   Future<void> pasteDocument() async {
     focus.unfocus();
     String? text;
@@ -422,33 +440,105 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     builder: (context, value, _) {
       final active =
           value.selection.isValid && !value.selection.isCollapsed && !busy;
-      if (!active) return const SizedBox(width: 48);
+      if (!active) return const SizedBox(width: 56);
       final line = selectionLine(lineStarts, value.selection.extentOffset) + 1;
-      return SizedBox(
-        width: 48,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              tooltip: 'Move selection end one line up',
-              onPressed: line > 1
-                  ? () => extendSelectionToLine(line - 1)
-                  : null,
-              icon: const Icon(Icons.arrow_upward),
+      return guideTarget(
+        GuideStep.selection,
+        SizedBox(
+          width: 56,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(40, 36),
+                    maximumSize: const Size(40, 36),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  tooltip: 'Move selection end one line up',
+                  onPressed: line > 1
+                      ? () => extendSelectionToLine(line - 1)
+                      : null,
+                  icon: const Icon(Icons.arrow_upward),
+                ),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(40, 36),
+                    maximumSize: const Size(40, 36),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  tooltip: 'Select through line number',
+                  onPressed: selectThroughLine,
+                  icon: const Icon(Icons.pin_outlined),
+                ),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(40, 36),
+                    maximumSize: const Size(40, 36),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  tooltip: 'Move selection end one line down',
+                  onPressed: line < lineStarts.length
+                      ? () => extendSelectionToLine(line + 1)
+                      : null,
+                  icon: const Icon(Icons.arrow_downward),
+                ),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(40, 36),
+                    maximumSize: const Size(40, 36),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  tooltip: 'Copy selected text',
+                  onPressed: () => Clipboard.setData(
+                    ClipboardData(
+                      text: value.text.substring(
+                        value.selection.start,
+                        value.selection.end,
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.copy_outlined),
+                ),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    minimumSize: const Size(40, 36),
+                    maximumSize: const Size(40, 36),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  tooltip: 'Cut selected text',
+                  onPressed: () {
+                    Clipboard.setData(
+                      ClipboardData(
+                        text: value.text.substring(
+                          value.selection.start,
+                          value.selection.end,
+                        ),
+                      ),
+                    );
+                    final start = value.selection.start;
+                    source.value = value.copyWith(
+                      text: value.text.replaceRange(
+                        start,
+                        value.selection.end,
+                        '',
+                      ),
+                      selection: TextSelection.collapsed(offset: start),
+                      composing: TextRange.empty,
+                    );
+                  },
+                  icon: const Icon(Icons.content_cut_outlined),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: 'Select through line number',
-              onPressed: selectThroughLine,
-              icon: const Icon(Icons.pin_outlined),
-            ),
-            IconButton(
-              tooltip: 'Move selection end one line down',
-              onPressed: line < lineStarts.length
-                  ? () => extendSelectionToLine(line + 1)
-                  : null,
-              icon: const Icon(Icons.arrow_downward),
-            ),
-          ],
+          ),
         ),
       );
     },
@@ -786,6 +876,24 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
               ),
             ),
             actions: [
+              TextButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(
+                    ClipboardData(
+                      text:
+                          'MyCvCode LaTeX compilation issue\n\n'
+                          'Compiler error:\n${e.message}\n\n'
+                          'LaTeX source:\n$input',
+                    ),
+                  );
+                  if (ctx.mounted) {
+                    Navigator.pop(ctx);
+                    message('Issue and LaTeX code copied.');
+                  }
+                },
+                icon: const Icon(Icons.copy_outlined),
+                label: const Text('Copy issue with code'),
+              ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('Back to editor'),
@@ -927,6 +1035,12 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                 ),
               ),
               const SizedBox(width: 6),
+              IconButton.filledTonal(
+                tooltip: 'Copy all LaTeX',
+                onPressed: busy || source.text.isEmpty ? null : copyLatex,
+                icon: const Icon(Icons.copy_outlined, size: 22),
+              ),
+              const SizedBox(width: 6),
               IconButton.filled(
                 tooltip: 'Clear all LaTeX',
                 onPressed: busy || source.text.isEmpty ? null : clearDocument,
@@ -978,7 +1092,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    'resume.tex',
+                    'texFile',
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
