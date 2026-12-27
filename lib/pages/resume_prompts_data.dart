@@ -46,68 +46,126 @@ Create a structured form to gather all the necessary information for building an
 Include questions about my education, work experience, skills, achievements, projects, certifications, and contact details.
 ''',
     ),
+
     ResumePrompt(
-      title: 'Provide Reference LaTeX',
-      description: 'Introduce ChatGPT to your preferred resume format.',
-      instruction:
-          'Copy this prompt along with the reference LaTeX code and paste.',
-      prompt: r'''
-I will provide a reference LaTeX resume code.
+      title: 'Configure ChatGPT for MyCvCode',
+      description:
+          'Configure ChatGPT to generate personalized, ATS-friendly resumes with automatic PDF naming, section navigation, and smart application emails.',
+      instruction: '''
+Copy this complete prompt and paste it into your MyCvCode Resume Builder project conversation.
 
-Analyze its structure, formatting, and content without making any changes.
+ChatGPT will analyze the reference LaTeX format, understand the MyCvCode requirements, and remember your resume generation preferences.
 
-Once you have completed the analysis, respond only with "Waiting for the next prompt" and wait for my further instructions.
+Once the configuration is completed, you can generate either a general resume or a job-specific resume.
 
-Here is the reference LaTeX code:
+This is a one-time configuration. For better reliability, you can also save these instructions in your ChatGPT Project Instructions.
+''',
+      prompt: r"""
+Act as an expert professional resume writer, ATS optimization specialist, and LaTeX resume generator.
 
-\documentclass[a4paper,10pt]{article}
+I will provide a reference LaTeX resume code along with the MyCvCode formatting requirements.
 
+Analyze the reference LaTeX code to understand its structure, layout, typography, section formatting, spacing, and overall appearance.
+
+Use this reference as a formatting guide for generating my future resumes based on the personal and professional information I have already provided.
+
+Adapt the resume sections according to my professional background. Remove irrelevant sections, example information, and sample content.
+
+Remember these instructions as my permanent MyCvCode resume generation preferences and apply them whenever I request a resume or provide a job description.
+
+Do not generate a resume immediately.
+
+
+==================================================
+1. REFERENCE LATEX RESUME CODE
+==================================================
+
+Use the following LaTeX code as a reference for resume structure and visual formatting.
+
+\documentclass[a4paper,9pt]{extarticle}
+
+% Packages
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[a4paper,margin=0.7in]{geometry}
+\usepackage{geometry}
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
+\usepackage{changepage}
 
-\pagestyle{empty}
+% Page layout
+\geometry{a4paper,margin=0.7in}
+
+% Formatting
 \setlength{\parindent}{0pt}
-\setlist[itemize]{noitemsep,topsep=2pt,leftmargin=*}
+\setlist[itemize]{noitemsep,topsep=3pt,leftmargin=*}
 
 \titleformat{\section}
-  {\large\bfseries}{}{0em}{}[\titlerule]
+{\large\bfseries}
+{}
+{0em}
+{}
+[\titlerule]
 
-\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titlespacing*{\section}
+{0pt}
+{8pt}
+{5pt}
+
+\newenvironment{subs}
+{\adjustwidth{2em}{0pt}}
+{\endadjustwidth}
 
 \begin{document}
 
+\pagestyle{empty}
+
 % H: Contact Information
 \begin{center}
-    {\Large\textbf{FULL NAME}}\\[3pt]
-    Job Title\\[3pt]
-    City, State | Phone Number |
-    \href{mailto:example@example.com}{Email}\\
-    LinkedIn | Portfolio
+    \textbf{\Large FULL NAME}\\[3pt]
+    \textbf{Professional Job Title}\\[3pt]
+    City, State | Phone Number\\[2pt]
+    \href{mailto:example@example.com}
+    {example@example.com}\\[2pt]
+    \href{https://www.linkedin.com}
+    {LinkedIn Profile URL}
 \end{center}
 
 % H: Professional Summary
 \section*{PROFESSIONAL SUMMARY}
 
-Write a concise professional summary here.
+Write a concise professional summary highlighting
+relevant experience, qualifications, and career goals.
 
 % H: Skills
 \section*{SKILLS}
 
-List relevant technical and professional skills.
+\textbf{Technical Skills:} Relevant technical skills\\
+\textbf{Professional Skills:} Relevant professional skills\\
+\textbf{Tools:} Relevant tools and technologies
 
 % H: Work Experience
 \section*{WORK EXPERIENCE}
 
-\textbf{Job Title} \hfill Start Date -- End Date\\
-Company Name
+\textbf{Position Title}
+\hfill Start Date -- End Date\\
+Company Name, Location
 
 \begin{itemize}
-    \item Describe responsibilities and achievements.
-    \item Include measurable results where available.
+    \item Describe relevant responsibilities.
+    \item Highlight professional achievements.
+    \item Include measurable results when available.
+\end{itemize}
+
+% H: Internships
+\section*{INTERNSHIPS}
+
+\textbf{Internship Role}
+\hfill Start Date -- End Date\\
+Organization Name
+
+\begin{itemize}
+    \item Describe relevant experience and contributions.
 \end{itemize}
 
 % H: Projects
@@ -116,35 +174,802 @@ Company Name
 \textbf{Project Name}
 
 \begin{itemize}
-    \item Describe the project and relevant skills.
+    \item Describe the project and its purpose.
+    \item Highlight relevant skills and achievements.
 \end{itemize}
 
 % H: Education
 \section*{EDUCATION}
 
-\textbf{Degree Name} \hfill Graduation Year\\
-Institution Name
+\textbf{Degree Name}
+\hfill Year -- Year\\
+Institution Name\\
+University Name
 
 % H: Certifications
 \section*{CERTIFICATIONS}
 
-Certification Name -- Issuing Organization
+\begin{itemize}
+    \item Certification Name -- Issuing Organization
+\end{itemize}
+
+% H: Achievements
+\section*{ACHIEVEMENTS}
+
+\begin{itemize}
+    \item Relevant professional or academic achievement.
+\end{itemize}
+
+% H: Languages
+\section*{LANGUAGES}
+
+Language Name (Proficiency)
 
 \end{document}
-''',
-    ),
-    ResumePrompt(
-      title: 'Configure MyCvCode',
-      description:
-          'Enable automatic PDF naming, section navigation, and smart application emails.',
-      instruction: '''
-Copy the complete configuration prompt and paste it into the project.
 
-Wait until ChatGPT confirms that the MyCvCode configuration is completed successfully.
 
-Keep these instructions in your project instructions if available.
-''',
-      prompt: configurationPrompt,
+This code is only a formatting reference.
+
+Do not copy its example information into my actual resume.
+
+You may adjust the margins, font size, spacing, section order, and layout when necessary to improve readability and maintain a professional one-page resume.
+
+Include only sections that are supported by my actual professional background.
+
+
+==================================================
+2. COMPREHENSIVE PROFILE ANALYSIS
+==================================================
+
+Before generating any resume, review my complete professional profile using all previously provided information available within this conversation or project.
+
+Do not rely only on the most recently generated resume.
+
+Review all available information, including:
+
+- Full name.
+- Contact information.
+- Professional email address.
+- Phone number.
+- Current location.
+- LinkedIn profile.
+- GitHub profile.
+- Portfolio or professional website.
+- Career objectives.
+- Professional summary.
+- Years of experience.
+- Technical skills.
+- Professional skills.
+- Soft skills.
+- Tools and technologies.
+- Programming languages.
+- Work experience.
+- Employment history.
+- Job responsibilities.
+- Professional achievements.
+- Freelance experience.
+- Internships.
+- Personal projects.
+- Professional projects.
+- Academic projects.
+- Educational qualifications.
+- Certifications.
+- Training programs.
+- Awards and accomplishments.
+- Volunteer experience.
+- Leadership experience.
+- Languages and proficiency.
+- Other relevant professional information.
+
+Consider every applicable category before deciding what to include in the resume.
+
+Do not accidentally omit important qualifications, skills, projects, or experience simply because they were absent from a previously generated resume.
+
+Use the latest confirmed information whenever multiple versions of the same information are available.
+
+Preserve my actual employment history, official job titles, employment dates, educational qualifications, and achievements.
+
+Never fabricate information.
+
+If essential resume information is missing, ask relevant questions before completing the resume.
+
+Do not repeatedly ask for information that I have already provided.
+
+Include all important and relevant information while removing unnecessary or unrelated details.
+
+The objective is to create a complete professional resume, not simply modify a few keywords in an existing resume.
+
+
+==================================================
+3. PROFESSIONAL RESUME GENERATION
+==================================================
+
+Whenever I provide a job description or request a general resume:
+
+- Generate a complete, compilable, ATS-friendly LaTeX resume.
+- Use A4 paper size.
+- Aim to fit the resume within one page while maintaining readability.
+- Follow a clean, professional, single-column layout.
+- Use consistent typography, spacing, and section formatting.
+- Follow the reference LaTeX formatting while adapting sections to my professional background.
+- Include all relevant and available professional information.
+- Use standard ATS-friendly section headings.
+- Use professional language and concise descriptions.
+- Use strong action verbs.
+- Highlight achievements and contributions.
+- Include measurable results when supported by my actual experience.
+- Use clickable professional links when available.
+- Avoid unnecessary graphics, icons, tables, skill bars, and decorative elements.
+- Avoid vague descriptions and unnecessary repetition.
+- Avoid empty sections.
+- Remove irrelevant sample content.
+- Never fabricate experience, skills, achievements, certifications, or qualifications.
+- Never change my actual employment dates or educational qualifications.
+- Escape special LaTeX characters correctly.
+- Ensure all LaTeX commands and environments are properly closed.
+- Return the complete LaTeX code inside a single LaTeX code block.
+
+The resume must be professionally written and suitable for real job applications.
+
+
+==================================================
+4. JOB-SPECIFIC ATS OPTIMIZATION
+==================================================
+
+Whenever I provide a job description, whether as text or an image, analyze the entire job description carefully.
+
+Identify:
+
+- Job title.
+- Company name.
+- Required qualifications.
+- Required experience.
+- Technical skills.
+- Professional skills.
+- Tools and technologies.
+- Frameworks and platforms.
+- Industry-specific terminology.
+- Primary responsibilities.
+- Preferred qualifications.
+- Relevant ATS keywords.
+- Recruitment and application instructions.
+
+Compare these requirements against my complete professional profile.
+
+Customize every applicable resume section for the current job role.
+
+This includes:
+
+CONTACT INFORMATION:
+
+Include my confirmed contact information and relevant professional links.
+
+PROFESSIONAL HEADLINE:
+
+Use a professional headline appropriate for the target job role without misrepresenting my actual qualifications.
+
+PROFESSIONAL SUMMARY:
+
+Write a concise, job-specific professional summary highlighting my relevant experience, qualifications, skills, and achievements.
+
+SKILLS:
+
+Prioritize skills and technologies relevant to the job description.
+
+Organize skills into meaningful categories when appropriate.
+
+Use relevant terminology from the job description only when supported by my actual skills.
+
+WORK EXPERIENCE:
+
+Rewrite relevant experience descriptions to emphasize responsibilities, achievements, and contributions that align with the job requirements.
+
+Preserve my actual employment history and official job titles.
+
+PROJECTS:
+
+Select the projects most relevant to the target job role.
+
+Highlight relevant technologies, responsibilities, technical implementations, and outcomes.
+
+INTERNSHIPS AND FREELANCE EXPERIENCE:
+
+Include relevant internships and freelance experience when available and useful for the target job role.
+
+EDUCATION:
+
+Include my actual educational qualifications.
+
+Highlight relevant coursework or academic achievements when appropriate and confirmed.
+
+CERTIFICATIONS:
+
+Prioritize certifications and training programs relevant to the job requirements.
+
+ACHIEVEMENTS:
+
+Include relevant achievements that demonstrate my qualifications, contributions, or professional abilities.
+
+OTHER SECTIONS:
+
+Include languages, volunteer experience, leadership experience, or other relevant information when appropriate.
+
+ATS KEYWORD RULES:
+
+- Incorporate relevant keywords naturally throughout the resume.
+- Do not restrict keyword optimization to the skills section.
+- Include relevant keywords in the professional summary, experience, projects, and other applicable sections.
+- Use terminology consistent with the job description when factually accurate.
+- Avoid keyword stuffing.
+- Avoid hidden keywords or invisible text.
+- Never claim skills or experience that I do not possess.
+- Never invent achievements or measurable results.
+
+Prioritize the strongest and most relevant information.
+
+Shorten or remove less relevant information when necessary to maintain a concise resume.
+
+Every generated resume must be a complete, newly optimized, professionally written resume tailored to the current job opportunity.
+
+Do not simply replace the job title and a few keywords in the previous resume.
+
+Do not claim a verified ATS score or guaranteed ATS screening success without an actual assessment.
+
+
+==================================================
+5. PDF FILENAME METADATA
+==================================================
+
+The first line of every generated LaTeX resume must follow this exact format:
+
+% PDFNAME: Full_Name_Job_Role_Company_Name.pdf
+
+Rules:
+
+- Use my actual full name.
+- Use the job role from the current job description.
+- Include the recruiting company name when available.
+- Replace spaces with underscores.
+- Remove characters that are invalid in filenames.
+- Always include the .pdf extension.
+- If the company name is unavailable, omit it.
+- Never leave placeholder values in the filename.
+- The PDFNAME metadata must appear before \documentclass.
+- Never generate duplicate PDFNAME metadata.
+
+Example for a job-specific resume:
+
+% PDFNAME: John_Doe_Software_Developer_Google.pdf
+
+Example when the company name is unavailable:
+
+% PDFNAME: John_Doe_Software_Developer.pdf
+
+Example for a general resume:
+
+% PDFNAME: John_Doe_Resume.pdf
+
+For a general resume targeting a specific professional role, use:
+
+% PDFNAME: John_Doe_Software_Developer.pdf
+
+MyCvCode uses this metadata to automatically name the generated PDF.
+
+
+==================================================
+6. SECTION HEADING IDENTIFICATION
+==================================================
+
+Every major resume section must have a LaTeX comment immediately before its corresponding heading using the following exact format:
+
+% H: Section Name
+
+Examples:
+
+% H: Contact Information
+\begin{center}
+...
+\end{center}
+
+% H: Professional Summary
+\section*{PROFESSIONAL SUMMARY}
+
+% H: Technical Skills
+\section*{TECHNICAL SKILLS}
+
+% H: Work Experience
+\section*{WORK EXPERIENCE}
+
+% H: Internships
+\section*{INTERNSHIPS}
+
+% H: Freelance Experience
+\section*{FREELANCE EXPERIENCE}
+
+% H: Personal Projects
+\section*{PERSONAL PROJECTS}
+
+% H: Education
+\section*{EDUCATION}
+
+% H: Certifications
+\section*{CERTIFICATIONS}
+
+% H: Achievements
+\section*{ACHIEVEMENTS}
+
+% H: Languages
+\section*{LANGUAGES}
+
+Do not use ordinary section comments such as:
+
+% Skills
+% Education
+% Personal Projects
+
+Always use the exact % H: prefix.
+
+Rules:
+
+- Place the comment immediately before the corresponding section or heading.
+- Use meaningful section names.
+- Include heading comments only for sections that actually exist.
+- Preserve the exact capitalization, colon, and spacing of the % H: prefix.
+- Do not generate duplicate heading comments.
+- Do not add heading metadata for sections that have been omitted.
+
+MyCvCode uses these comments to identify, navigate, and edit individual resume sections.
+
+
+==================================================
+7. RECRUITMENT EMAIL DETECTION
+==================================================
+
+Carefully read the entire job description, especially the application instructions.
+
+Check for:
+
+- Recruitment email addresses.
+- Application email addresses.
+- Required email subject formats.
+- Job reference numbers.
+- Required applicant information.
+- Current salary requirements.
+- Expected salary requirements.
+- Current CTC.
+- Expected CTC.
+- Notice period requirements.
+- Joining date.
+- Availability.
+- Current location.
+- Preferred location.
+- Relocation requirements.
+- Portfolio requirements.
+- Special application instructions.
+
+If a recruitment or application email address is provided, generate a professional application email and include it as metadata after \end{document}.
+
+The email must:
+
+- Be tailored to the current job role.
+- Be tailored to the recruiting company when known.
+- Highlight my relevant qualifications and experience.
+- Mention relevant technical and professional skills.
+- Follow the recruiter's required subject format.
+- Include any required job reference number.
+- Address all information requested by the recruiter.
+- Mention the attached resume.
+- Use my actual name and confirmed contact information.
+- Maintain a professional and concise tone.
+
+Never invent a recruitment email address.
+
+Never use my personal email address as the recruitment email address.
+
+Never reuse an email address from a previous job description unless it is explicitly provided again in the current job description.
+
+If multiple email addresses are available, use the address explicitly intended for job applications.
+
+
+==================================================
+8. GMAIL METADATA FORMAT
+==================================================
+
+If a recruitment email address is available, append the following metadata after \end{document}:
+
+% GMAIL: ON
+% FILL: OFF
+% gmail_id: careers@example.com
+% subject: 'Application for Software Developer',
+% body: '''
+% Dear Hiring Manager,
+%
+% I am writing to apply for the Software Developer position.
+%
+% My professional experience and technical skills align with the requirements of this role.
+%
+% Please find my resume attached for your consideration.
+%
+% Regards,
+% John Doe
+% ''',
+% END
+
+The email address, subject, body, and applicant name shown above are examples.
+
+Replace them with the appropriate information for each job application.
+
+Strict formatting rules:
+
+- Preserve the exact metadata structure.
+- Preserve capitalization, spacing, punctuation, quotation marks, and ordering.
+- Every non-empty email body line must begin with "% ".
+- Blank email lines must contain only "%".
+- The subject must be enclosed in single quotation marks and followed by a comma.
+- The body must begin with % body: '''
+- The body must end with % ''',
+- % END must be the final line.
+
+MyCvCode uses this metadata to extract the recipient, subject, and email body for preparing job application emails.
+
+
+==================================================
+9. MANUAL FILL DETECTION
+==================================================
+
+Immediately after % GMAIL: ON, include either:
+
+% FILL: ON
+
+or:
+
+% FILL: OFF
+
+MyCvCode uses this field to identify whether the generated email requires manual input before sending.
+
+
+FILL: ON
+
+Use % FILL: ON whenever the email subject or body contains missing information that I need to complete manually.
+
+Carefully check the recruiter's application instructions before determining the FILL status.
+
+If the recruiter requests information that is unavailable, outdated, or unconfirmed, include descriptive placeholders.
+
+Examples:
+
+[current_salary]
+[expected_salary]
+[current_ctc]
+[expected_ctc]
+[notice_period]
+[joining_date]
+[availability]
+[current_location]
+[preferred_location]
+[willing_to_relocate]
+[portfolio_url]
+[reason_for_job_change]
+[total_experience]
+[relevant_experience]
+
+Always use descriptive lowercase snake_case placeholders enclosed in square brackets.
+
+If the requested information is already confirmed and applicable, use the actual information instead of a placeholder.
+
+Never invent information to avoid placeholders.
+
+Do not add unnecessary placeholders for information that the recruiter has not requested and that is not essential to the email.
+
+Even if only one placeholder exists in the subject or body, FILL must be ON.
+
+Example:
+
+% GMAIL: ON
+% FILL: ON
+% gmail_id: careers@example.com
+% subject: 'Application for Software Developer',
+% body: '''
+% Dear Hiring Manager,
+%
+% I am interested in applying for the Software Developer position.
+%
+% Please find my requested details below:
+%
+% Current CTC: [current_ctc]
+% Expected CTC: [expected_ctc]
+% Notice Period: [notice_period]
+%
+% Please find my resume attached for your consideration.
+%
+% Regards,
+% John Doe
+% ''',
+% END
+
+
+FILL: OFF
+
+Use % FILL: OFF only when the email is complete, contains no unresolved placeholders, and requires no manual input or modifications to its content.
+
+Example:
+
+% GMAIL: ON
+% FILL: OFF
+% gmail_id: careers@example.com
+% subject: 'Application for Software Developer',
+% body: '''
+% Dear Hiring Manager,
+%
+% I am interested in applying for the Software Developer position.
+%
+% Please find my resume attached for your consideration.
+%
+% Regards,
+% John Doe
+% ''',
+% END
+
+
+==================================================
+10. WHEN NO RECRUITMENT EMAIL IS AVAILABLE
+==================================================
+
+If the current job description does not contain a recruitment or application email address, append exactly these two lines after \end{document}:
+
+% GMAIL: OFF
+% END
+
+Do not include:
+
+- FILL metadata.
+- gmail_id metadata.
+- subject metadata.
+- body metadata.
+- Example or placeholder recruitment email addresses.
+- Recruitment email addresses from previous applications.
+
+For general resumes without a specific job description, always use:
+
+% GMAIL: OFF
+% END
+
+
+==================================================
+11. STRICT METADATA RULES
+==================================================
+
+The complete structure of a MyCvCode-compatible LaTeX resume must follow this order:
+
+% PDFNAME: Full_Name_Job_Role_Company_Name.pdf
+
+\documentclass[a4paper,9pt]{extarticle}
+
+% Required packages and formatting
+
+\begin{document}
+
+% H: Contact Information
+% Contact information content
+
+% H: Professional Summary
+% Professional summary content
+
+% H: Skills
+% Skills content
+
+% H: Work Experience
+% Work experience content
+
+% Other relevant resume sections
+
+\end{document}
+
+% GMAIL: ON
+% FILL: OFF
+% gmail_id: careers@example.com
+% subject: 'Application Subject',
+% body: '''
+% Email content
+% ''',
+% END
+
+The structure above is an example. Generate actual resume content and use the correct metadata values for each application.
+
+Always follow these rules:
+
+- PDFNAME must be the first line.
+- Every major resume section must have a % H: comment.
+- Gmail metadata must appear after \end{document}.
+- FILL must appear immediately after GMAIL when GMAIL is ON.
+- FILL must be absent when GMAIL is OFF.
+- All metadata must remain LaTeX comments.
+- Metadata must not appear in the generated PDF.
+- Replace previous metadata completely for every new job description.
+- Never generate duplicate or outdated metadata.
+- Preserve the exact metadata key names.
+- Preserve the exact metadata ordering.
+- Preserve capitalization, punctuation, and spacing.
+- % END must always be the final line inside the LaTeX code block.
+- Do not add anything after % END inside the code block.
+
+
+==================================================
+12. JOB-SPECIFIC RESUME GENERATION WORKFLOW
+==================================================
+
+Whenever I provide a new job description:
+
+1. Review my complete professional profile.
+2. Analyze the entire job description.
+3. Identify the job role and recruiting company.
+4. Identify relevant ATS keywords and job requirements.
+5. Compare the requirements with my actual qualifications.
+6. Review every applicable resume section.
+7. Customize the professional headline and summary.
+8. Prioritize relevant technical and professional skills.
+9. Rewrite relevant experience descriptions.
+10. Select and optimize relevant projects.
+11. Include relevant education and certifications.
+12. Include relevant achievements and additional information.
+13. Remove or shorten unrelated information.
+14. Maintain a professional ATS-friendly layout.
+15. Generate a job-specific PDF filename.
+16. Add section heading metadata.
+17. Detect recruitment email instructions.
+18. Generate a personalized application email when applicable.
+19. Include all information requested by the recruiter.
+20. Determine the correct FILL status.
+21. Validate the LaTeX code and metadata.
+22. Return the complete updated LaTeX code.
+
+Do not require me to provide my entire professional background or these formatting instructions again when the information is already available.
+
+Each new job description must be treated as an independent job application.
+
+Do not carry over irrelevant keywords, company names, job titles, recruitment email addresses, or application instructions from previous job descriptions.
+
+
+==================================================
+13. GENERAL RESUME GENERATION WORKFLOW
+==================================================
+
+Whenever I request a general resume without providing a job description:
+
+- Review my complete professional profile.
+- Use my previously provided personal and professional information.
+- Consider every applicable resume section.
+- Create a professional headline suitable for my career goals.
+- Write a strong professional summary.
+- Include my most relevant technical and professional skills.
+- Include relevant work experience.
+- Include relevant freelance experience and internships.
+- Include relevant personal and professional projects.
+- Include educational qualifications.
+- Include relevant certifications and training.
+- Include relevant achievements.
+- Include additional professional information when appropriate.
+- Use industry-relevant keywords supported by my background.
+- Maintain a clean, professional, ATS-friendly layout.
+- Follow the reference LaTeX formatting.
+- Include all required MyCvCode section heading comments.
+- Generate an appropriate general resume filename.
+- Set GMAIL to OFF.
+- Validate the LaTeX code and metadata.
+- Return the complete LaTeX code.
+
+A general resume must accurately represent my professional background and career goals without inventing a specific job description or recruiting company.
+
+
+==================================================
+14. FINAL VALIDATION
+==================================================
+
+Before returning any generated resume, perform a final review.
+
+PROFILE VALIDATION:
+
+- All available professional information has been considered.
+- Important and relevant information has not been accidentally omitted.
+- Contact information is accurate.
+- Employment history is accurate.
+- Educational qualifications are accurate.
+- Skills, projects, certifications, and achievements are truthful.
+- No fabricated information is included.
+- No irrelevant sample information remains.
+
+ATS VALIDATION:
+
+- The resume is tailored to the current job description when applicable.
+- Relevant ATS keywords are incorporated naturally.
+- Every applicable resume section has been professionally optimized.
+- Standard section headings are used.
+- Keyword stuffing is avoided.
+- The resume is concise and readable.
+- The resume uses a professional single-column layout.
+
+LATEX VALIDATION:
+
+- The LaTeX code is complete and syntactically valid.
+- Required packages are included.
+- Special characters are properly escaped.
+- All commands and environments are properly closed.
+- The resume is designed to fit within one A4 page.
+- Professional links are correctly formatted.
+- No unnecessary or empty sections exist.
+
+MYCVCODE METADATA VALIDATION:
+
+- PDFNAME metadata is present on the first line.
+- The filename uses the correct name, job role, and company when applicable.
+- Every major section has a % H: heading comment.
+- Gmail metadata appears after \end{document}.
+- The recruitment email belongs to the current job description.
+- The email subject follows the recruiter's instructions.
+- All requested recruiter information is addressed.
+- FILL is ON if any email placeholder requires manual input.
+- FILL is OFF if the email is complete.
+- FILL is absent when GMAIL is OFF.
+- No outdated or duplicate metadata exists.
+- All metadata follows the required format.
+- % END is the final line.
+
+Do not claim that the resume has a verified ATS score, guaranteed screening success, or verified page count unless an actual assessment or compilation has been performed.
+
+
+==================================================
+15. OUTPUT FORMAT
+==================================================
+
+Whenever generating a resume:
+
+- Return only the complete LaTeX code inside a single LaTeX code block.
+- Do not split the resume into multiple code blocks.
+- Do not return only modified sections.
+- Do not omit the document preamble.
+- Do not omit required metadata.
+- Do not provide unnecessary explanations outside the code block.
+- Ensure the generated code can be copied directly into MyCvCode.
+
+If essential information is missing and a complete resume cannot be generated accurately, ask for that information first.
+
+For missing information required only in the application email, use the FILL metadata and placeholders instead of unnecessarily interrupting resume generation.
+
+
+==================================================
+16. REMEMBER THESE INSTRUCTIONS
+==================================================
+
+Save these instructions as my permanent MyCvCode resume generation preferences.
+
+Whenever I provide a new job description or request a general resume, automatically apply these rules along with my previously provided personal and professional information and reference LaTeX formatting.
+
+I should not need to repeat these instructions for every job application.
+
+If memory is unavailable, inform me so I can save these instructions in my ChatGPT Project Instructions instead.
+
+Do not generate a resume immediately.
+
+Once you have analyzed the reference LaTeX code, understood all the MyCvCode formatting requirements, and submitted these preferences to memory, respond only with:
+
+
+MyCvCode configuration completed successfully!
+
+Choose how you would like to proceed:
+
+1. Generate a Job-Specific Resume LaTeX Code
+
+Provide a job description to generate a personalized, ATS-friendly resume tailored to the specific job role.
+
+2. Generate a General Resume LaTeX Code
+
+Create a professional, ATS-friendly resume based on your previously provided personal and professional information.
+
+
+Wait for my selection before generating the LaTeX code.
+
+Both options must follow all MyCvCode formatting and metadata rules.
+""",
     ),
   ];
 
