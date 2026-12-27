@@ -3,6 +3,7 @@ class ResumeDocument {
     required this.latex,
     required this.pdfName,
     required this.gmailEnabled,
+    this.fillEnabled = false,
     this.recipient = '',
     this.subject = '',
     this.body = '',
@@ -12,6 +13,7 @@ class ResumeDocument {
   final String latex;
   final String pdfName;
   final bool gmailEnabled;
+  final bool fillEnabled;
   final String recipient;
   final String subject;
   final String body;
@@ -88,6 +90,7 @@ ResumeDocument parseResume(String source) {
   final code = <String>[];
   final bodyLines = <String>[];
   var inBlock = false, enabled = false, ended = false;
+  var fillEnabled = false;
   var afterDocument = false;
   var recipient = '', subject = '', body = '', delimiter = '';
 
@@ -134,6 +137,14 @@ ResumeDocument parseResume(String source) {
       }
       continue;
     }
+    final fill = RegExp(
+      r'^FILL\s*:\s*(ON|OFF)\s*$',
+      caseSensitive: false,
+    ).firstMatch(content.trim());
+    if (fill != null) {
+      fillEnabled = fill[1]!.toUpperCase() == 'ON';
+      continue;
+    }
     final field = _field.firstMatch(content.trim());
     if (field == null) continue;
     final value = field[2]!;
@@ -156,6 +167,7 @@ ResumeDocument parseResume(String source) {
     latex: code.join('\n').trim(),
     pdfName: declaredPdfName(first) ?? 'resume.pdf',
     gmailEnabled: enabled,
+    fillEnabled: fillEnabled,
     recipient: recipient,
     subject: subject,
     body: body,

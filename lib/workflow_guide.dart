@@ -43,6 +43,11 @@ enum GuideStep {
     'Paste and edit',
     'Tap Paste to replace the sample. Edit the code here. Set the download name on line 1 using the example below.',
   ),
+  selection(
+    Icons.select_all,
+    'Select and move through lines',
+    'Long press LaTeX text to select it. The controls on the right let you move the selection end one line up or down, enter a line number to select through that line, copy the selection, or cut it. Use the line number control when you need to select a large block quickly.',
+  ),
   generate(
     Icons.picture_as_pdf_outlined,
     'Generate and preview',
