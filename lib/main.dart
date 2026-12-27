@@ -416,11 +416,17 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       return;
     }
     final previous = source.value;
-    final document = text;
+    final selection = previous.selection;
+    final replaceSelection =
+        selection.isValid && !selection.isCollapsed && selection.start >= 0;
+    final document = replaceSelection
+        ? previous.text.replaceRange(selection.start, selection.end, text)
+        : text;
+    final caretOffset = replaceSelection ? selection.start + text.length : 0;
     setState(() {
       source.value = TextEditingValue(
         text: document,
-        selection: const TextSelection.collapsed(offset: 0),
+        selection: TextSelection.collapsed(offset: caretOffset),
       );
       preview = false;
     });
@@ -429,7 +435,11 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       ..showSnackBar(
         SnackBar(
           content: Text(
-            previous.text.isEmpty ? 'Code pasted.' : 'Previous code replaced.',
+            replaceSelection
+                ? 'Selected code replaced.'
+                : previous.text.isEmpty
+                ? 'Code pasted.'
+                : 'Previous code replaced.',
           ),
           duration: const Duration(seconds: 3),
           persist: false,

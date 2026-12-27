@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'package:flutter/material.dart';
-
 Future<bool> showWelcome(BuildContext context) async {
   return await showDialog<bool>(
         context: context,
